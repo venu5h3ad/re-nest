@@ -9,14 +9,23 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        ZStack {
+            LinearGradient.nestBackground
+                .ignoresSafeArea()
         }
-        .padding()
     }
+}
+
+extension LinearGradient {
+    /// Classic blue sky-style gradient. Adjust the two colors to match the web app.
+    static let nestBackground = LinearGradient(
+        colors: [
+            Color(red: 0x2F / 255, green: 0x80 / 255, blue: 0xED / 255), // #2F80ED (top)
+            Color(red: 0x56 / 255, green: 0xCC / 255, blue: 0xF2 / 255)  // #56CCF2 (bottom)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
 }
 
 #Preview {
