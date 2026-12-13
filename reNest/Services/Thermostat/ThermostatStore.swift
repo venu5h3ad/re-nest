@@ -20,6 +20,8 @@ final class ThermostatStore {
     private(set) var nleAddress: String?
     private(set) var homebridgeAddress: String?
     private(set) var demoEnabled: Bool
+    /// Cameras, Nest Protect and any thermostat that Apple Home knows about.
+    let homeKit = HomeKitStore()
 
     @ObservationIgnored private var nle: NLEBackend?
     @ObservationIgnored private var homebridge: HomebridgeBackend?
@@ -44,7 +46,7 @@ final class ThermostatStore {
         static let hbPassword = "homebridge.password"
     }
 
-    var hasLiveSource: Bool { nle != nil || homebridge != nil }
+    var hasLiveSource: Bool { nle != nil || homebridge != nil || homeKit.isEnabled }
 
     init() {
         let defaults = UserDefaults.standard
@@ -64,6 +66,9 @@ final class ThermostatStore {
         }
         if hasLiveSource { demoEnabled = false }
         applyDemoSetting()
+        homeKit.onChange = { [weak self] in
+            Task { await self?.refresh() }
+        }
     }
 
     func thermostat(id: String) -> Thermostat? {
@@ -92,6 +97,18 @@ final class ThermostatStore {
         homebridgeAddress = url
         setDemo(false)
         Task { await refresh() }
+    }
+
+    func connectHomeKit() {
+        homeKit.enable()
+        setDemo(false)
+        Task { await refresh() }
+    }
+
+    func disconnectHomeKit() {
+        homeKit.disable()
+        live.removeAll { $0.source == .homeKit }
+        rebuild()
     }
 
     func disconnectNLE() {
@@ -164,6 +181,11 @@ final class ThermostatStore {
             catch { failures.append("Homebridge: \(error.localizedDescription)") }
         }
 
+        if homeKit.isEnabled {
+            await homeKit.refresh()
+            found += homeKit.thermostats
+        }
+
         // If one source failed, keep its last known thermostats (marked offline) instead of dropping them.
         if !failures.isEmpty {
             let fetched = Set(found.map(\.source))
@@ -213,8 +235,15 @@ final class ThermostatStore {
         rebuild()
 
         // Wait for the person to stop dragging before sending.
-        send(id: id, delay: .milliseconds(600)) { backend, thermostat in
-            try await backend.setTarget(thermostat, to: clamped)
+        if item.source == .homeKit {
+            let celsius = item.scale.celsius(fromDisplay: clamped)
+            sendHomeKit(id: id, delay: .milliseconds(600)) { homeKit in
+                try await homeKit.setTarget(id: id, celsius: celsius)
+            }
+        } else {
+            send(id: id, delay: .milliseconds(600)) { backend, thermostat in
+                try await backend.setTarget(thermostat, to: clamped)
+            }
         }
     }
 
@@ -233,8 +262,14 @@ final class ThermostatStore {
         replaceLive(item)
         rebuild()
 
-        send(id: id, delay: .milliseconds(100)) { backend, thermostat in
-            try await backend.setMode(thermostat, to: mode)
+        if item.source == .homeKit {
+            sendHomeKit(id: id, delay: .milliseconds(100)) { homeKit in
+                try await homeKit.setMode(id: id, to: mode)
+            }
+        } else {
+            send(id: id, delay: .milliseconds(100)) { backend, thermostat in
+                try await backend.setMode(thermostat, to: mode)
+            }
         }
     }
 
@@ -246,7 +281,24 @@ final class ThermostatStore {
         switch source {
         case .noLongerEvil: nle
         case .homebridge: homebridge
-        case .demo: nil
+        case .demo, .homeKit: nil
+        }
+    }
+
+    private func sendHomeKit(id: String, delay: Duration, _ operation: @escaping (HomeKitStore) async throws -> Void) {
+        sendTasks[id]?.cancel()
+        sendTasks[id] = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            if Task.isCancelled { return }
+            guard let self else { return }
+            do {
+                try await operation(self.homeKit)
+                self.problem = nil
+            } catch {
+                self.problem = "Couldn't send that change: \(error.localizedDescription)"
+                self.pending[id] = nil
+                await self.refresh()
+            }
         }
     }
 

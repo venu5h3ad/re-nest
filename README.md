@@ -7,6 +7,7 @@ Google's cloud. You add the products you have; each one connects through a serve
 | --- | --- | --- |
 | Nest Learning Thermostat, Gen 1 and 2 | [NoLongerEvil](https://github.com/codykociemba/NoLongerEvil-Thermostat) self-hosted server | The thermostat needs NoLongerEvil firmware so it checks in to that server. Google ended online support for these models on 25 Oct 2025. |
 | Nest thermostats (and any HomeKit thermostat) | [Homebridge](https://homebridge.io) + [Nest Accfactory](https://github.com/n0rt0nthec4t/homebridge-nest-accfactory) | Accfactory signs in to your Google/Nest account. reNest talks to Homebridge's web API. Homebridge must run in insecure mode (`-I`). |
+| Nest cameras, Nest Protect, newer thermostats | Apple Home (HomeKit), fed by [Nest Accfactory](https://github.com/n0rt0nthec4t/homebridge-nest-accfactory) in Homebridge | Accfactory signs in to your Google/Nest account and shows each device in the Home app. reNest reads them with Apple's HomeKit framework, including live camera views. |
 | Nest Secure (Guard, Detect, Tag) | [nest-secure-resurrection](https://github.com/osahum/nest-secure-resurrection) server | Optional. Only needed if you own a Nest Secure. |
 | Demo thermostat | nothing | Simulated, for trying the dial. |
 
@@ -39,6 +40,15 @@ default. Open the **reNest** target, then the **Info** tab, and add:
 | --- | --- |
 | `App Transport Security Settings` > `Allows Local Networking` | `YES` |
 | `Privacy - Local Network Usage Description` | `reNest connects to your Nest servers on your home network.` |
+
+For Apple Home (cameras, Protect), also in **Signing & Capabilities**, click **+ Capability** and
+add **HomeKit**, and in the Info tab add:
+
+| Key | Value |
+| --- | --- |
+| `Privacy - HomeKit Description` | `reNest reads your Nest cameras, Protect alarms and thermostats from Apple Home.` |
+
+HomeKit doesn't work in the simulator with real devices, so test it on your iPhone.
 
 Plain http is only accepted for private addresses (`192.168.x.x`, `10.x`, `172.16-31.x`,
 `.local`). Anything else must be `https://`. iOS blocks plain http to Tailscale (`100.x`)
@@ -73,10 +83,11 @@ you turned on the server's control login:
 reNest/
   Models/SecureModels.swift         Nest Secure status + command models
   Services/Thermostat/              ThermostatStore, NLEBackend, HomebridgeBackend, shared types
+  Services/HomeKit/                 HomeKitStore (cameras, Protect, thermostats via Apple Home)
   Services/                         SecureAPI (REST + SSE), SecureStore, Keychain
   Theme/NestTheme.swift             colors, Google Sans type, button style
   Fonts/                            Google Sans (SIL Open Font License; OFL.txt included)
-  Views/Home, Thermostat, Secure, Setup, Settings
+  Views/Home, Thermostat, Cameras, Secure, Setup, Settings
 ```
 
 The Xcode project uses a synchronized folder, so new files under `reNest/` are picked up

@@ -46,7 +46,7 @@ nonisolated struct Thermostat: Identifiable, Equatable, Sendable {
     }
 
     nonisolated enum Source: String, Sendable {
-        case demo, noLongerEvil, homebridge
+        case demo, noLongerEvil, homebridge, homeKit
     }
 
     var id: String
