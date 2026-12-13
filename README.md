@@ -1,70 +1,80 @@
 # reNest
 
-A SwiftUI iPhone app that brings back the classic Nest look, and controls a retired
-**Nest Secure** alarm through a self-hosted
-[nest-secure-resurrection](https://github.com/osahum/nest-secure-resurrection) server.
+A SwiftUI iPhone app that brings back the classic Nest look for Nest hardware that outlived
+Google's cloud. You add the products you have; each one connects through a server you run:
 
-> **Unofficial and experimental.** reNest isn't affiliated with Google or Nest, and
-> nest-secure-resurrection comes with no warranty and no support. Don't rely on this as your
-> only alarm, and keep working smoke and CO detectors.
+| Product | Connects through | Notes |
+| --- | --- | --- |
+| Nest Learning Thermostat, Gen 1 and 2 | [NoLongerEvil](https://github.com/codykociemba/NoLongerEvil-Thermostat) self-hosted server | The thermostat needs NoLongerEvil firmware so it checks in to that server. Google ended online support for these models on 25 Oct 2025. |
+| Nest thermostats (and any HomeKit thermostat) | [Homebridge](https://homebridge.io) + [Nest Accfactory](https://github.com/n0rt0nthec4t/homebridge-nest-accfactory) | Accfactory signs in to your Google/Nest account. reNest talks to Homebridge's web API. Homebridge must run in insecure mode (`-I`). |
+| Nest Secure (Guard, Detect, Tag) | [nest-secure-resurrection](https://github.com/osahum/nest-secure-resurrection) server | Optional. Only needed if you own a Nest Secure. |
+| Demo thermostat | nothing | Simulated, for trying the dial. |
+
+> **Unofficial and experimental.** reNest isn't affiliated with Google or Nest. The projects
+> above are community work with no warranty. None of this is a certified alarm system; keep
+> working smoke and CO detectors.
 
 ## What's in the app
 
-- **First-run setup**: a welcome screen, a "what you need" guide, then a connect screen that
-  accepts the server's pairing link (`nsr://connect?...`) or an address plus access key, and
-  tests the connection step by step (server reachable, key accepted, Nest Guard online).
-- **Nest Secure**: Off / Home / Away, live state over server-sent events, a passcode keypad
-  to turn the alarm off, Nest Detect sensor list, and Guard power/tamper health. The screen
-  color follows the state (teal, blue, amber while arming, red for an alarm).
-- **Thermostat (demo)**: the classic dial with ticks and a thin target temperature, orange
-  when heating, blue when cooling. It simulates a house and isn't connected to hardware.
-- **Settings**: see or disconnect the server, re-run setup.
+- **Home screen**: overcast sky with clouds, the wordmark between a menu and a gear, a big
+  Home/Away circle if you have a Nest Secure, and one round button per thermostat (orange
+  while heating, blue while cooling, dark gray otherwise).
+- **Thermostat**: flat full-bleed color, the tick-ring dial (drag it, or use the chevrons),
+  humidity, mode (Heat / Cool / Heat • Cool / Off) and a bottom bar. ECO, FAN, SCHEDULE and
+  HISTORY are drawn but not wired up yet.
+- **Add a product**: styled after the old Nest setup screens, with a live connection test and
+  a "Connected" / "Something went wrong" result for each product.
+- **Nest Secure**: Off / Home / Away, live state, passcode keypad, Detect sensors, Guard health.
+- **Settings**: see, add or disconnect each product.
 
-The access key is stored in the iOS Keychain. Your alarm passcode is never saved; it is only
-sent to your own server when you turn the alarm off.
+Secrets (the NoLongerEvil API key, the Homebridge password, the Nest Secure access key) are
+stored in the iOS Keychain. Your alarm passcode is never saved.
 
 ## Two settings you must add in Xcode (one time)
 
-The app talks to your server over your home network with plain `http://`, which iOS blocks
-by default. Open the **reNest** target, then the **Info** tab, and add:
+Your servers are on your home network and usually speak plain `http://`, which iOS blocks by
+default. Open the **reNest** target, then the **Info** tab, and add:
 
 | Key | Value |
 | --- | --- |
 | `App Transport Security Settings` > `Allows Local Networking` | `YES` |
-| `Privacy - Local Network Usage Description` | `reNest connects to your Nest Secure server on your home network.` |
+| `Privacy - Local Network Usage Description` | `reNest connects to your Nest servers on your home network.` |
 
-Without the first, connections fail with an "iOS blocked a plain-http connection" message.
-Without the second, iOS won't ask for Local Network permission.
+Plain http is only accepted for private addresses (`192.168.x.x`, `10.x`, `172.16-31.x`,
+`.local`). Anything else must be `https://`. iOS blocks plain http to Tailscale (`100.x`)
+addresses; use `tailscale serve` for https.
 
-If you reach your server through Tailscale or from outside your home, use an `https://`
-address instead (for example `tailscale serve --bg 8420`). iOS blocks plain http to
-Tailscale (`100.x`) addresses.
+## How reNest talks to each source
 
-## Setting up the server
-
-See the [nest-secure-resurrection Easy Setup guide](https://github.com/osahum/nest-secure-resurrection/blob/main/docs/EASY_SETUP.md).
-In short: run its installer on an always-on Linux machine on your Wi-Fi, pair your Nest Guard
-in the browser wizard, then paste the phone pairing link into reNest's setup screen.
-
-## How reNest talks to the server
-
-All calls use `Authorization: Bearer <access key>` against `http://<server>:8420`:
+**NoLongerEvil** control API (default port 8082), with `Authorization: Bearer <API key>` only if
+you turned on the server's control login:
 
 | Purpose | Request |
 | --- | --- |
-| Reachability | `GET /api/v1/health` |
-| State | `GET /api/v1/status` |
-| Live updates | `GET /api/v1/events` (server-sent events) |
-| Arm Home / Away | `POST /api/v1/command/arm` `{ "mode": "HOME_AND_GUARDING" }` |
-| Turn off | `POST /api/v1/command/disarm` `{ "pin": "1234" }` |
+| Reachability | `GET /health` |
+| List thermostats | `GET /api/devices` |
+| Set target / mode | `POST /command` `{ "serial", "command": "set_temperature" \| "set_mode", "value" }` (°C) |
+
+**Homebridge** web API (default port 8581):
+
+| Purpose | Request |
+| --- | --- |
+| Sign in | `POST /api/auth/login` (or `/api/auth/noauth` when login is off) |
+| List thermostats | `GET /api/accessories` (service type `Thermostat`) |
+| Set target / mode | `PUT /api/accessories/{uniqueId}` `{ "characteristicType": "TargetTemperature" \| "TargetHeatingCoolingState", "value" }` |
+
+**Nest Secure** (port 8420), all with `Authorization: Bearer <access key>`:
+`GET /api/v1/health`, `GET /api/v1/status`, `GET /api/v1/events` (SSE),
+`POST /api/v1/command/arm`, `POST /api/v1/command/disarm`.
 
 ## Project layout
 
 ```
 reNest/
-  Models/SecureModels.swift     status + command models (lenient decoding)
-  Services/                     SecureAPI (REST + SSE), SecureStore, Keychain, demo thermostat
-  Theme/NestTheme.swift         colors and the card style
+  Models/SecureModels.swift         Nest Secure status + command models
+  Services/Thermostat/              ThermostatStore, NLEBackend, HomebridgeBackend, shared types
+  Services/                         SecureAPI (REST + SSE), SecureStore, Keychain
+  Theme/NestTheme.swift             colors, Avenir Next type, button style
   Views/Home, Thermostat, Secure, Setup, Settings
 ```
 

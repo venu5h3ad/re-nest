@@ -16,7 +16,7 @@ struct ContentView: View {
             if setupComplete {
                 HomeView()
             } else {
-                SetupFlowView()
+                SetupFlowView { setupComplete = true }
             }
         }
         .animation(.easeInOut(duration: 0.3), value: setupComplete)

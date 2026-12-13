@@ -2,8 +2,10 @@
 //  SetupFlowView.swift
 //  reNest
 //
-//  First-run setup: welcome -> what you need -> connect to your
-//  nest-secure-resurrection server (with a live test) -> done.
+//  "Add a product", styled after the old Nest setup screens: a bright blue header with
+//  the product name, a light page, concentric circles behind a status icon, and wide
+//  blue buttons. Each product (a NoLongerEvil thermostat, Homebridge thermostats, Nest
+//  Secure) is one choice among equals, and each ends with a live connection test.
 //
 
 import SwiftUI
@@ -14,114 +16,358 @@ cd nest-secure-resurrection
 sudo ./install.sh
 """
 
+private enum Links {
+    static let noLongerEvil = URL(string: "https://docs.nolongerevil.com")!
+    static let homebridge = URL(string: "https://github.com/n0rt0nthec4t/homebridge-nest-accfactory")!
+    static let secure = URL(string: "https://github.com/osahum/nest-secure-resurrection")!
+}
+
 struct SetupFlowView: View {
-    private enum Step {
-        case welcome, prepare, connect, done
+    private enum Product {
+        case noLongerEvil, homebridge, secure
+
+        var title: String {
+            switch self {
+            case .noLongerEvil: "Nest Learning Thermostat"
+            case .homebridge: "Homebridge thermostats"
+            case .secure: "Nest Secure"
+            }
+        }
+
+        var learnMore: URL {
+            switch self {
+            case .noLongerEvil: Links.noLongerEvil
+            case .homebridge: Links.homebridge
+            case .secure: Links.secure
+            }
+        }
     }
 
-    @Environment(SecureStore.self) private var secure
-    @AppStorage("setupComplete") private var setupComplete = false
+    private enum Step: Equatable {
+        case welcome, products
+        case nleForm, homebridgeForm, secureHelp, secureForm
+        case testing
+        case success(String)
+        case failure(String)
+    }
 
-    @State private var step: Step = .welcome
-    @State private var tester = ConnectionTester()
-    @State private var address = ""
-    @State private var token = ""
+    var startAtProducts = false
+    var onClose: () -> Void
+
+    @Environment(SecureStore.self) private var secure
+    @Environment(ThermostatStore.self) private var store
+
+    @State private var step: Step
+    @State private var product: Product?
+
+    @State private var nleAddress = ""
+    @State private var nleKey = ""
+    @State private var hbAddress = ""
+    @State private var hbUser = ""
+    @State private var hbPassword = ""
+    @State private var secureAddress = ""
+    @State private var secureToken = ""
     @State private var homeName = "Home"
     @State private var pasteNote: String?
 
+    @State private var thermoTester = ThermostatTester()
+    @State private var secureTester = ConnectionTester()
+
+    init(startAtProducts: Bool = false, onClose: @escaping () -> Void) {
+        self.startAtProducts = startAtProducts
+        self.onClose = onClose
+        _step = State(initialValue: startAtProducts ? .products : .welcome)
+    }
+
     var body: some View {
-        ZStack {
-            NestTheme.sky.ignoresSafeArea()
+        VStack(spacing: 0) {
+            header
 
-            ScrollView {
-                VStack(spacing: 20) {
-                    logoCard
-
-                    Group {
-                        switch step {
-                        case .welcome: welcome
-                        case .prepare: prepare
-                        case .connect: connect
-                        case .done: done
-                        }
-                    }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        Color(uiColor: .systemBackground),
-                        in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    )
-                    .shadow(color: .black.opacity(0.15), radius: 20, y: 8)
+            ZStack {
+                background.ignoresSafeArea()
+                ScrollView {
+                    page
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 28)
+                        .frame(maxWidth: 520)
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(20)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
         }
-        .animation(.easeInOut(duration: 0.25), value: step)
+        .animation(.easeInOut(duration: 0.2), value: step)
     }
 
-    // MARK: Pieces
-
-    private var logoCard: some View {
-        Image("renest-logo")
-            .resizable()
-            .scaledToFit()
-            .frame(height: 40)
-            .padding(.vertical, 18)
-            .padding(.horizontal, 30)
-            .background(Color(uiColor: .systemBackground), in: Capsule())
-            .accessibilityLabel("reNest")
+    private var background: Color {
+        if case .success = step { return NestTheme.successBackground }
+        return NestTheme.pageBackground
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.system(size: 30, weight: .light))
+    // MARK: Header
+
+    private var header: some View {
+        ZStack {
+            VStack(spacing: 2) {
+                Text("Setup").font(.nest(19, .medium))
+                if let subtitle = product?.title, step != .welcome, step != .products {
+                    Text(subtitle).font(.nest(13)).opacity(0.8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            HStack {
+                if canGoBack {
+                    Button(action: goBack) {
+                        Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
+                    }
+                    .accessibilityLabel("Back")
+                }
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.system(size: 18, weight: .semibold))
+                }
+                .accessibilityLabel("Close setup")
+            }
+            .padding(.horizontal, 20)
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .background(NestTheme.blue.ignoresSafeArea(edges: .top))
     }
+
+    private var canGoBack: Bool {
+        switch step {
+        case .welcome, .products, .testing, .success: false
+        default: true
+        }
+    }
+
+    private func goBack() {
+        switch step {
+        case .nleForm, .homebridgeForm, .secureHelp: step = .products
+        case .secureForm: step = .secureHelp
+        case .failure:
+            switch product {
+            case .noLongerEvil: step = .nleForm
+            case .homebridge: step = .homebridgeForm
+            case .secure: step = .secureForm
+            case nil: step = .products
+            }
+        default: break
+        }
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder
+    private var page: some View {
+        switch step {
+        case .welcome: welcome
+        case .products: products
+        case .nleForm: nleForm
+        case .homebridgeForm: homebridgeForm
+        case .secureHelp: secureHelp
+        case .secureForm: secureForm
+        case .testing: testing
+        case .success(let message): success(message)
+        case .failure(let message): failure(message)
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.nest(28, .medium))
+            .foregroundStyle(NestTheme.titleText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func paragraph(_ text: String) -> some View {
+        Text(text)
+            .font(.nest(16))
+            .foregroundStyle(NestTheme.bodyText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func field(_ label: String, _ placeholder: String, text: Binding<String>, secure isSecret: Bool = false, url: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.nest(13, .medium)).foregroundStyle(NestTheme.bodyText)
+            Group {
+                if isSecret {
+                    SecureField(placeholder, text: text)
+                } else {
+                    TextField(placeholder, text: text)
+                        .keyboardType(url ? .URL : .default)
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .font(.nest(17))
+            .padding(14)
+            .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: 0xDADDE0), lineWidth: 1))
+        }
+    }
+
+    // MARK: Welcome and product list
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image("renest-logo")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 44)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .accessibilityLabel("reNest")
+            title("Welcome")
+            paragraph("reNest brings the classic Nest look to Nest hardware that still works after Google's cloud went away. Add the products you have, one at a time.")
+            Button("Add a product") { step = .products }
+                .buttonStyle(NestButtonStyle())
+            Button("Skip for now", action: onClose)
+                .buttonStyle(NestButtonStyle(filled: false))
+        }
+    }
+
+    private var products: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title("What would you like to add?")
+            VStack(spacing: 0) {
+                productRow("thermometer.medium", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
+                    product = .noLongerEvil
+                    step = .nleForm
+                }
+                Divider()
+                productRow("homekit", "Homebridge thermostats", "Nest Accfactory, or any HomeKit thermostat") {
+                    product = .homebridge
+                    step = .homebridgeForm
+                }
+                Divider()
+                productRow("shield.lefthalf.filled", "Nest Secure", "Guard, Detect and Tag, through your own server") {
+                    product = .secure
+                    step = .secureHelp
+                }
+                Divider()
+                productRow("sparkles", "Try the demo thermostat", "A simulated thermostat, no hardware needed") {
+                    product = nil
+                    store.setDemo(true)
+                    step = .success("A demo thermostat is on your home screen. It isn't connected to anything, but it's a good way to try the dial.")
+                }
+            }
+            .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xE3E5E8), lineWidth: 1))
+        }
+    }
+
+    private func productRow(_ symbol: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 22))
+                    .foregroundStyle(NestTheme.blue)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.nest(17, .medium)).foregroundStyle(NestTheme.titleText)
+                    Text(subtitle).font(.nest(14)).foregroundStyle(NestTheme.bodyText)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: NoLongerEvil
+
+    private var nleForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title("Connect your thermostat")
+            paragraph("Gen 1 and Gen 2 Learning Thermostats can check in to a NoLongerEvil server instead of Nest's retired cloud. Enter the address of that server's control panel. It's the one on port 8082.")
+            field("Server address", "192.168.1.50:8082", text: $nleAddress, url: true)
+            field("API key (only if you turned on the control login)", "Optional", text: $nleKey, secure: true)
+            Link("How NoLongerEvil works", destination: Links.noLongerEvil)
+                .font(.nest(15))
+                .foregroundStyle(NestTheme.blue)
+            Button("Connect") { connectNLE() }
+                .buttonStyle(NestButtonStyle())
+                .disabled(nleAddress.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func connectNLE() {
+        product = .noLongerEvil
+        step = .testing
+        Task {
+            if await thermoTester.runNoLongerEvil(address: nleAddress, key: nleKey) {
+                store.connectNLE(address: nleAddress, apiKey: nleKey)
+                let count = thermoTester.count
+                step = .success(count > 0
+                    ? "reNest found \(count == 1 ? "1 thermostat" : "\(count) thermostats") on your NoLongerEvil server."
+                    : "Connected to your NoLongerEvil server, but no thermostat has checked in yet. Reboot the thermostat and it will show up here.")
+            } else {
+                step = .failure(thermoTester.failure ?? "Something unexpected happened.")
+            }
+        }
+    }
+
+    // MARK: Homebridge
+
+    private var homebridgeForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title("Connect Homebridge")
+            paragraph("reNest signs in to Homebridge's web interface and picks up its thermostats. Nest devices show up there through the Nest Accfactory plugin, which handles your Google or Nest account. Homebridge needs to be running in insecure mode (-I) so that accessories can be controlled.")
+            field("Homebridge address", "homebridge.local:8581", text: $hbAddress, url: true)
+            field("Username (leave empty if login is off)", "admin", text: $hbUser)
+            field("Password", "Password", text: $hbPassword, secure: true)
+            Link("About Nest Accfactory", destination: Links.homebridge)
+                .font(.nest(15))
+                .foregroundStyle(NestTheme.blue)
+            Button("Connect") { connectHomebridge() }
+                .buttonStyle(NestButtonStyle())
+                .disabled(hbAddress.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func connectHomebridge() {
+        product = .homebridge
+        step = .testing
+        Task {
+            if await thermoTester.runHomebridge(address: hbAddress, user: hbUser, password: hbPassword) {
+                store.connectHomebridge(address: hbAddress, username: hbUser, password: hbPassword)
+                let count = thermoTester.count
+                step = .success(count > 0
+                    ? "reNest found \(count == 1 ? "1 thermostat" : "\(count) thermostats") in Homebridge."
+                    : "Connected to Homebridge, but it isn't showing any thermostats yet. Check that the Nest Accfactory plugin is running.")
+            } else {
+                step = .failure(thermoTester.failure ?? "Something unexpected happened.")
+            }
+        }
+    }
+
+    // MARK: Nest Secure
 
     private func numbered(_ number: Int, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
-                .font(.subheadline.weight(.semibold))
+                .font(.nest(14, .semibold))
+                .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                .background(Circle().fill(NestTheme.blue))
             Text(text)
+                .font(.nest(16))
+                .foregroundStyle(NestTheme.titleText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    // MARK: Steps
-
-    private var welcome: some View {
+    private var secureHelp: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading("Welcome")
-            Text("Bring your Nest back to life with the classic Nest look. Connect your Nest Secure alarm, or take the thermostat for a spin first.")
-                .foregroundStyle(.secondary)
-
-            Button {
-                step = .prepare
-            } label: {
-                Text("Set up Nest Secure").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            Button {
-                setupComplete = true
-            } label: {
-                Text("Skip for now").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-        }
-    }
-
-    private var prepare: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            heading("Before you connect")
-            Text("reNest talks to a small server you run at home, using the open-source nest-secure-resurrection project. Your Nest Guard connects to that server instead of Google's retired cloud.")
-                .foregroundStyle(.secondary)
+            title("Before you connect")
+            paragraph("Nest Secure talks to a small server you run at home, using the open-source nest-secure-resurrection project. Your Nest Guard connects to that server instead of Google's retired cloud.")
 
             numbered(1, "On a Linux computer that stays on at home (a Raspberry Pi works), get the project and run its installer:")
 
@@ -133,49 +379,30 @@ struct SetupFlowView: View {
                 Button {
                     UIPasteboard.general.string = installCommand
                 } label: {
-                    Label("Copy commands", systemImage: "doc.on.doc")
-                        .font(.footnote)
+                    Label("Copy commands", systemImage: "doc.on.doc").font(.nest(14))
                 }
             }
             .padding(12)
-            .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color(hex: 0xEDEFF1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             numbered(2, "Open the setup page it prints in a browser, and pair your Nest Guard using the 6-character Entry Key on its bottom label.")
-            numbered(3, "On that page, copy the phone pairing link (it starts with nsr://) or the access key. You'll paste it on the next screen.")
+            numbered(3, "On that page, copy the phone pairing link (it starts with nsr://) or the access key.")
 
-            Link("Read the full guide on GitHub", destination: URL(string: "https://github.com/osahum/nest-secure-resurrection")!)
-                .font(.subheadline)
+            Link("Read the full guide on GitHub", destination: Links.secure)
+                .font(.nest(15))
+                .foregroundStyle(NestTheme.blue)
 
-            Text("This is an experimental community project with no warranty. Don't rely on it as your only alarm.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            paragraph("This is an experimental community project with no warranty. Don't rely on it as your only alarm.")
 
-            HStack(spacing: 12) {
-                Button("Back") { step = .welcome }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                Button {
-                    step = .connect
-                } label: {
-                    Text("I'm ready").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-            }
+            Button("I'm ready") { product = .secure; step = .secureForm }
+                .buttonStyle(NestButtonStyle())
         }
     }
 
-    private var canTest: Bool {
-        !address.trimmingCharacters(in: .whitespaces).isEmpty
-            && !token.trimmingCharacters(in: .whitespaces).isEmpty
-            && !tester.isRunning
-    }
-
-    private var connect: some View {
+    private var secureForm: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading("Connect")
-            Text("Paste the pairing link from your server's setup page, or type the address and access key yourself.")
-                .foregroundStyle(.secondary)
+            title("Connect Nest Secure")
+            paragraph("Paste the pairing link from your server's setup page, or type the address and access key yourself.")
 
             HStack {
                 PasteButton(payloadType: String.self) { strings in
@@ -183,96 +410,221 @@ struct SetupFlowView: View {
                         pasteNote = "That doesn't look like a pairing link."
                         return
                     }
-                    address = pairing.address
-                    token = pairing.token
+                    secureAddress = pairing.address
+                    secureToken = pairing.token
                     homeName = pairing.name
                     pasteNote = "Pairing link filled in."
-                    tester.reset()
                 }
                 if let pasteNote {
-                    Text(pasteNote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Text(pasteNote).font(.nest(14)).foregroundStyle(NestTheme.bodyText)
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Server address").font(.footnote).foregroundStyle(.secondary)
-                TextField("192.168.1.50:8420", text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: address) { tester.reset() }
-            }
+            field("Server address", "192.168.1.50:8420", text: $secureAddress, url: true)
+            field("Access key", "Access key", text: $secureToken, secure: true)
+            field("Home name", "Home", text: $homeName)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Access key").font(.footnote).foregroundStyle(.secondary)
-                SecureField("Access key", text: $token)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: token) { tester.reset() }
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Home name").font(.footnote).foregroundStyle(.secondary)
-                TextField("Home", text: $homeName)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            Button {
-                Task { await tester.run(address: address, token: token, homeName: homeName) }
-            } label: {
-                HStack {
-                    if tester.isRunning { ProgressView() }
-                    Text(tester.isRunning ? "Testing…" : "Test connection")
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(!canTest)
-
-            VStack(alignment: .leading, spacing: 10) {
-                StatusRow(title: "Server reachable", phase: tester.reachable)
-                StatusRow(title: "Access key accepted", phase: tester.accepted)
-                StatusRow(title: "Nest Guard online", phase: tester.guardOnline)
-            }
-
-            if let verified = tester.verified {
-                Button {
-                    secure.connect(verified)
-                    step = .done
-                } label: {
-                    Text("Continue").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .controlSize(.large)
-            }
-
-            Button("Back") { step = .prepare }
-                .buttonStyle(.bordered)
+            Button("Connect") { connectSecure() }
+                .buttonStyle(NestButtonStyle())
+                .disabled(secureAddress.trimmingCharacters(in: .whitespaces).isEmpty
+                          || secureToken.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
-    private var done: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(.green)
-            heading("You're all set")
-            Text("reNest is connected to \(secure.config?.homeName ?? "your home"). You can turn Nest Secure to Home or Away, and turn it off with your passcode, from the home screen.")
-                .foregroundStyle(.secondary)
-            Button {
-                setupComplete = true
-            } label: {
-                Text("Open reNest").frame(maxWidth: .infinity)
+    private func connectSecure() {
+        product = .secure
+        step = .testing
+        Task {
+            await secureTester.run(address: secureAddress, token: secureToken, homeName: homeName)
+            if let verified = secureTester.verified {
+                secure.connect(verified)
+                var message = "reNest is connected to \(verified.homeName). You can turn Nest Secure to Home or Away, and turn it off with your passcode, from the home screen."
+                if case .warning(let note) = secureTester.guardOnline { message += "\n\n" + note }
+                step = .success(message)
+            } else {
+                let phases = [secureTester.reachable, secureTester.accepted, secureTester.guardOnline]
+                step = .failure(firstFailure(in: phases))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
         }
+    }
+
+    private func firstFailure(in phases: [ConnectionTester.Phase]) -> String {
+        for phase in phases {
+            if case .failed(let text) = phase { return text }
+        }
+        return "Something unexpected happened."
+    }
+
+    // MARK: Testing, success, failure
+
+    private var testing: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            title("Connecting…")
+            if product == .secure {
+                StatusRow(title: "Server reachable", phase: secureTester.reachable)
+                StatusRow(title: "Access key accepted", phase: secureTester.accepted)
+                StatusRow(title: "Nest Guard online", phase: secureTester.guardOnline)
+            } else {
+                StatusRow(title: "Server reachable", phase: thermoTester.reachable)
+                StatusRow(title: "Sign-in accepted", phase: thermoTester.accepted)
+                StatusRow(title: "Thermostats found", phase: thermoTester.found)
+            }
+        }
+    }
+
+    private func success(_ message: String) -> some View {
+        VStack(spacing: 20) {
+            Illustration(outer: Color(hex: 0xE3F3DB), inner: Color(hex: 0xD2EDC6))
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(NestTheme.armedGreen)
+            Text("Connected")
+                .font(.nest(30, .medium))
+                .foregroundStyle(NestTheme.titleText)
+            Text(message)
+                .font(.nest(16))
+                .foregroundStyle(NestTheme.bodyText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 12) {
+                Button("Add another product") { product = nil; step = .products }
+                    .buttonStyle(NestButtonStyle())
+                Button("Continue", action: onClose)
+                    .buttonStyle(NestButtonStyle())
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private func failure(_ message: String) -> some View {
+        VStack(spacing: 20) {
+            Illustration(outer: Color(hex: 0xF9F6EA), inner: Color(hex: 0xF9EFC9))
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(Color(hex: 0xF5C400))
+            Text("Something went wrong")
+                .font(.nest(30, .medium))
+                .foregroundStyle(NestTheme.titleText)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.nest(16))
+                .foregroundStyle(NestTheme.bodyText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let product {
+                Link(destination: product.learnMore) {
+                    Text("Learn more ›").font(.nest(16, .medium)).foregroundStyle(NestTheme.blue)
+                }
+            }
+            Button("Try again", action: goBack)
+                .buttonStyle(NestButtonStyle())
+                .padding(.top, 8)
+        }
+    }
+}
+
+/// Concentric pale circles with a dark disc and a house in the middle.
+private struct Illustration: View {
+    let outer: Color
+    let inner: Color
+
+    var body: some View {
+        ZStack {
+            Circle().fill(outer).frame(width: 290, height: 290)
+            Circle().fill(inner).frame(width: 205, height: 205)
+            Circle().fill(NestTheme.homeDisc).frame(width: 104, height: 104)
+            Image(systemName: "house.fill")
+                .font(.system(size: 42))
+                .foregroundStyle(.white)
+        }
+        .frame(height: 290)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Thermostat connection test
+
+@Observable
+final class ThermostatTester {
+    private(set) var reachable: ConnectionTester.Phase = .idle
+    private(set) var accepted: ConnectionTester.Phase = .idle
+    private(set) var found: ConnectionTester.Phase = .idle
+    private(set) var failure: String?
+    private(set) var count = 0
+
+    private func start() {
+        reachable = .running
+        accepted = .idle
+        found = .idle
+        failure = nil
+        count = 0
+    }
+
+    func runNoLongerEvil(address: String, key: String) async -> Bool {
+        start()
+        let base = ServerURL.normalize(address, defaultPort: NLEBackend.defaultPort)
+        guard !base.isEmpty, ServerURL.isAllowed(base) else {
+            reachable = .failed(ConnectorError.insecureAddress.localizedDescription)
+            return failed(ConnectorError.insecureAddress.localizedDescription)
+        }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let backend = NLEBackend(baseURL: base, apiKey: trimmed.isEmpty ? nil : trimmed)
+
+        do {
+            try await backend.health()
+        } catch ConnectorError.unreachable(let detail) {
+            reachable = .failed(ConnectorError.unreachable(detail).localizedDescription)
+            return failed(ConnectorError.unreachable(detail).localizedDescription)
+        } catch {
+            // The server answered, even if not happily. The next step says more.
+        }
+        reachable = .ok("Server found")
+
+        accepted = .running
+        do {
+            let devices = try await backend.thermostats()
+            accepted = .ok("Connected")
+            report(count: devices.count, empty: "None yet. Reboot your thermostat so it checks in.")
+            return true
+        } catch {
+            accepted = .failed(error.localizedDescription)
+            return failed(error.localizedDescription)
+        }
+    }
+
+    func runHomebridge(address: String, user: String, password: String) async -> Bool {
+        start()
+        let base = ServerURL.normalize(address, defaultPort: 8581)
+        guard !base.isEmpty, ServerURL.isAllowed(base) else {
+            reachable = .failed(ConnectorError.insecureAddress.localizedDescription)
+            return failed(ConnectorError.insecureAddress.localizedDescription)
+        }
+        let backend = HomebridgeBackend(baseURL: base, username: user.trimmingCharacters(in: .whitespaces), password: password)
+
+        do {
+            let devices = try await backend.thermostats()
+            reachable = .ok("Homebridge found")
+            accepted = .ok("Signed in")
+            report(count: devices.count, empty: "None yet. Check that Nest Accfactory is running.")
+            return true
+        } catch ConnectorError.unreachable(let detail) {
+            reachable = .failed(ConnectorError.unreachable(detail).localizedDescription)
+            return failed(ConnectorError.unreachable(detail).localizedDescription)
+        } catch {
+            reachable = .ok("Homebridge found")
+            accepted = .failed(error.localizedDescription)
+            return failed(error.localizedDescription)
+        }
+    }
+
+    private func report(count: Int, empty: String) {
+        self.count = count
+        found = count > 0 ? .ok(count == 1 ? "1 thermostat" : "\(count) thermostats") : .warning(empty)
+    }
+
+    private func failed(_ message: String) -> Bool {
+        failure = message
+        return false
     }
 }
 

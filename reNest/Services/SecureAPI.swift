@@ -33,7 +33,7 @@ nonisolated enum ServerURL {
 
     /// Turns whatever a person typed into a full base URL.
     /// Local addresses default to plain http on the server's port; anything else defaults to https.
-    static func normalize(_ raw: String) -> String {
+    static func normalize(_ raw: String, defaultPort: Int = ServerURL.defaultPort) -> String {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while text.hasSuffix("/") { text.removeLast() }
         guard !text.isEmpty else { return "" }

@@ -44,3 +44,41 @@ extension SecureStore.Visual {
         }
     }
 }
+
+// MARK: - Home screen look
+
+extension SecureStore.Visual {
+    /// The one big word under the hero circle.
+    var word: String {
+        switch self {
+        case .unknown: "…"
+        case .offline: "Offline"
+        case .off: "Off"
+        case .home: "Home"
+        case .away: "Away"
+        case .arming: "Arming"
+        case .prealarm: "Disarm"
+        case .alarm: "Alarm"
+        }
+    }
+
+    /// Green when the system is guarding, like the old app's home/away ring.
+    var ringColor: Color {
+        switch self {
+        case .home, .away: NestTheme.armedGreen
+        case .arming, .prealarm: NestTheme.warning
+        case .alarm: NestTheme.alert
+        case .off: .white.opacity(0.35)
+        case .unknown, .offline: .white.opacity(0.2)
+        }
+    }
+
+    var heroSymbol: String {
+        switch self {
+        case .offline: "wifi.slash"
+        case .prealarm, .alarm: "exclamationmark.triangle.fill"
+        case .off: "house"
+        default: "house.fill"
+        }
+    }
+}

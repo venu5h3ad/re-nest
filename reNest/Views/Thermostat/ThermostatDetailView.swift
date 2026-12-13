@@ -2,89 +2,180 @@
 //  ThermostatDetailView.swift
 //  reNest
 //
-//  Full-bleed thermostat screen. The whole background changes color with what the
-//  system is doing: orange when heating, blue when cooling, gray when idle or off.
+//  The thermostat screen from the old Nest app: one flat, full-bleed color (orange
+//  while heating, blue while cooling, dark gray otherwise), the dial, a couple of
+//  readings, and a bar of functions along the bottom.
+//
+//  Mode is wired up. ECO, FAN, SCHEDULE and HISTORY are drawn dimmed as placeholders.
 //
 
 import SwiftUI
 
 struct ThermostatDetailView: View {
-    @Environment(ThermostatModel.self) private var thermostat
+    let id: String
+
+    @Environment(ThermostatStore.self) private var store
+    @State private var showSettings = false
 
     var body: some View {
+        if let thermostat = store.thermostat(id: id) {
+            content(thermostat)
+        } else {
+            ContentUnavailableView("Thermostat not found", systemImage: "thermometer.slash")
+        }
+    }
+
+    private func content(_ thermostat: Thermostat) -> some View {
         ZStack {
-            thermostat.gradient
+            thermostat.color
                 .ignoresSafeArea()
-                .id(thermostat.activity)
-                .transition(.opacity)
 
-            VStack(spacing: 28) {
-                ThermostatDial(
-                    ambient: thermostat.ambient,
-                    target: thermostat.target,
-                    label: thermostat.dialLabel,
-                    isOff: thermostat.mode == .off,
-                    range: ThermostatModel.range
-                ) { newValue in
-                    thermostat.setTarget(newValue)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ThermostatDial(
+                        ambient: thermostat.ambient,
+                        target: thermostat.target,
+                        caption: thermostat.caption,
+                        isOff: thermostat.mode == .off,
+                        isLocked: thermostat.isDialLocked,
+                        centerText: thermostat.centerText,
+                        range: thermostat.scale.range
+                    ) { newValue in
+                        store.setTarget(id: thermostat.id, to: newValue)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 20)
+
+                    if let humidity = thermostat.humidity {
+                        row("Inside Humidity", "\(humidity)%")
+                    }
+                    if let outdoor = thermostat.outdoor {
+                        row("Outside Temp.", "\(outdoor)°")
+                    }
+                    row("Mode", thermostat.mode.rawValue)
+
+                    footnote(for: thermostat)
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 8)
-
-                HStack(spacing: 44) {
-                    stepButton(systemName: "minus", label: "Lower temperature", delta: -1)
-                    stepButton(systemName: "plus", label: "Raise temperature", delta: 1)
-                }
-
-                modePicker
-
-                Text("Demo thermostat — not connected to any hardware yet.")
-                    .font(.footnote)
-                    .opacity(0.75)
-
-                Spacer(minLength: 0)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .foregroundStyle(.white)
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(thermostat) }
+        .navigationTitle(thermostat.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("Settings")
+            }
+        }
+        .sheet(isPresented: $showSettings) { SettingsView() }
         .animation(.easeInOut(duration: 0.5), value: thermostat.activity)
     }
 
-    private func stepButton(systemName: String, label: String, delta: Int) -> some View {
-        Button {
-            thermostat.setTarget(thermostat.target + delta)
-        } label: {
-            Image(systemName: systemName)
-                .font(.system(size: 26, weight: .light))
-                .frame(width: 64, height: 64)
-                .background(.white.opacity(0.15), in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.4), lineWidth: 1))
-        }
-        .disabled(thermostat.mode == .off)
-        .opacity(thermostat.mode == .off ? 0.4 : 1)
-        .accessibilityLabel(label)
-    }
-
-    private var modePicker: some View {
-        HStack(spacing: 10) {
-            ForEach(ThermostatModel.Mode.allCases) { mode in
-                Button {
-                    thermostat.mode = mode
-                } label: {
-                    Text(mode.rawValue)
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 10)
-                        .background(
-                            thermostat.mode == mode ? Color.white.opacity(0.28) : Color.white.opacity(0.10),
-                            in: Capsule()
-                        )
-                        .overlay(Capsule().stroke(.white.opacity(thermostat.mode == mode ? 0.8 : 0.3), lineWidth: 1))
-                }
-                .accessibilityAddTraits(thermostat.mode == mode ? .isSelected : [])
+    @ViewBuilder
+    private func footnote(for thermostat: Thermostat) -> some View {
+        VStack(spacing: 6) {
+            if thermostat.source == .demo {
+                Text("Demo thermostat — not connected to any hardware.")
+            }
+            if !thermostat.isOnline {
+                Text("This thermostat isn't reporting right now.")
+            }
+            if let problem = store.problem {
+                Text(problem)
             }
         }
+        .font(.nest(13))
+        .multilineTextAlignment(.center)
+        .opacity(0.8)
+        .padding(.top, 24)
+        .padding(.horizontal, 24)
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(NestTheme.heatDivider).frame(height: 1)
+            HStack {
+                Text(title)
+                Spacer()
+                Text(value)
+            }
+            .font(.nest(17))
+            .padding(.vertical, 18)
+            .padding(.horizontal, 24)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Bottom bar
+
+    private func bottomBar(_ thermostat: Thermostat) -> some View {
+        HStack(spacing: 0) {
+            modeMenu(thermostat)
+            placeholder("leaf.fill", "ECO")
+            placeholder("fan.fill", "FAN")
+            placeholder("calendar.badge.clock", "SCHEDULE")
+            placeholder("clock.arrow.circlepath", "HISTORY")
+        }
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity)
+        .background(thermostat.color.overlay(Color.black.opacity(0.10)).ignoresSafeArea(edges: .bottom))
+        .foregroundStyle(.white)
+    }
+
+    private func modeMenu(_ thermostat: Thermostat) -> some View {
+        Menu {
+            ForEach(Thermostat.Mode.allCases) { mode in
+                Button {
+                    store.setMode(id: thermostat.id, to: mode)
+                } label: {
+                    if thermostat.mode == mode {
+                        Label(mode.rawValue, systemImage: "checkmark")
+                    } else {
+                        Text(mode.rawValue)
+                    }
+                }
+            }
+        } label: {
+            barItem(symbol(for: thermostat.mode), "MODE")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func symbol(for mode: Thermostat.Mode) -> String {
+        switch mode {
+        case .heat: "flame.fill"
+        case .cool: "snowflake"
+        case .range: "thermometer.variable"
+        case .off: "power"
+        }
+    }
+
+    private func placeholder(_ symbol: String, _ title: String) -> some View {
+        barItem(symbol, title)
+            .opacity(0.45)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+
+    private func barItem(_ symbol: String, _ title: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 22))
+                .frame(height: 26)
+            Text(title)
+                .font(.nest(10.5, .medium))
+                .tracking(0.8)
+        }
+        .foregroundStyle(.white)
     }
 }

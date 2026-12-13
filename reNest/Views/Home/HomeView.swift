@@ -2,175 +2,213 @@
 //  HomeView.swift
 //  reNest
 //
-//  The home screen in the spirit of the old Nest app: the logo up top, then one soft
-//  card per device. Each card previews the device's color and state.
+//  The home screen from the old Nest app: an overcast sky with soft clouds, the logo up
+//  top between a menu and a gear, and a round "button" for each thing in the house.
+//  If you've added a Nest Secure it is the big circle at the top; every thermostat gets
+//  its own circle underneath, colored by what it is doing.
 //
 
 import SwiftUI
 
 struct HomeView: View {
     enum Route: Hashable {
-        case thermostat
+        case thermostat(String)
         case secure
     }
 
     @Environment(SecureStore.self) private var secure
-    @Environment(ThermostatModel.self) private var thermostat
-    @AppStorage("setupComplete") private var setupComplete = false
+    @Environment(ThermostatStore.self) private var store
     @State private var showSettings = false
+    @State private var showAddProduct = false
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    NavigationLink(value: Route.thermostat) {
-                        ThermostatTile()
-                    }
-                    .buttonStyle(.plain)
+            ZStack(alignment: .top) {
+                NestTheme.homeSky.ignoresSafeArea()
+                clouds
 
-                    if secure.isConfigured {
-                        NavigationLink(value: Route.secure) {
-                            SecureTile()
+                VStack(spacing: 0) {
+                    header
+                    ScrollView {
+                        VStack(spacing: 40) {
+                            if secure.isConfigured { secureHero }
+                            circles
                         }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button {
-                            setupComplete = false
-                        } label: {
-                            AddSecureTile()
-                        }
-                        .buttonStyle(.plain)
+                        .padding(.top, secure.isConfigured ? 12 : 40)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: .infinity)
                     }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Image("renest-logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 24)
-                        .accessibilityLabel("reNest")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
+                    .scrollBounceBehavior(.basedOnSize)
+                    .refreshable { await store.refresh() }
                 }
             }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .thermostat: ThermostatDetailView()
+                case .thermostat(let id): ThermostatDetailView(id: id)
                 case .secure: SecureDetailView()
                 }
             }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .fullScreenCover(isPresented: $showAddProduct) {
+                SetupFlowView(startAtProducts: true) { showAddProduct = false }
             }
         }
-        .task { await thermostat.runSimulation() }
+        .task { await store.run() }
     }
-}
 
-// MARK: - Tiles
+    // MARK: Pieces
 
-private struct ThermostatTile: View {
-    @Environment(ThermostatModel.self) private var thermostat
+    private var clouds: some View {
+        Color.clear
+            .frame(height: 340)
+            .overlay {
+                Image("cloud-bg")
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(0.5)
+            }
+            .clipped()
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
-    var body: some View {
-        NestCard {
-            HStack(spacing: 16) {
+    private var header: some View {
+        HStack {
+            Menu {
+                Button("Add a product", systemImage: "plus") { showAddProduct = true }
+                Button("Settings", systemImage: "gearshape") { showSettings = true }
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 22))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Menu")
+
+            Spacer()
+            Image("renest-logo-white")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 26)
+                .accessibilityLabel("reNest")
+            Spacer()
+
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 21))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Settings")
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+    }
+
+    private var secureHero: some View {
+        NavigationLink(value: Route.secure) {
+            VStack(spacing: 8) {
                 ZStack {
-                    Circle().fill(thermostat.gradient)
-                    Text(thermostat.mode == .off ? "OFF" : "\(thermostat.target)°")
-                        .font(.system(size: thermostat.mode == .off ? 20 : 28, weight: .light))
+                    Circle().fill(NestTheme.homeDisc)
+                    Circle().stroke(secure.visual.ringColor, lineWidth: 6)
+                    Image(systemName: secure.visual.heroSymbol)
+                        .font(.system(size: 46))
                         .foregroundStyle(.white)
                 }
-                .frame(width: 72, height: 72)
+                .frame(width: 128, height: 128)
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Thermostat")
-                        .font(.headline)
-                    Text(thermostat.summary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text("Demo")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(NestTheme.logoGray)
+                Text(secure.visual.word)
+                    .font(.nest(48, .light))
+                    .foregroundStyle(.white)
+                Text(secure.config?.homeName ?? "Home")
+                    .font(.nest(18))
+                    .foregroundStyle(.white.opacity(0.85))
+                if let warning = secure.connectionWarning {
+                    Text(warning)
+                        .font(.nest(13))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
                 }
-
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
             }
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Nest Secure")
+    }
+
+    private var circles: some View {
+        let columns = [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 24, alignment: .top)]
+        return LazyVGrid(columns: columns, spacing: 28) {
+            ForEach(store.thermostats) { thermostat in
+                NavigationLink(value: Route.thermostat(thermostat.id)) {
+                    ThermostatCircle(thermostat: thermostat)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                showAddProduct = true
+            } label: {
+                AddCircle()
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 28)
     }
 }
 
-private struct SecureTile: View {
-    @Environment(SecureStore.self) private var secure
+// MARK: - Circles
+
+private struct ThermostatCircle: View {
+    let thermostat: Thermostat
 
     var body: some View {
-        NestCard {
-            HStack(spacing: 16) {
-                ZStack {
-                    Circle().fill(secure.visual.gradient)
-                    Image(systemName: secure.visual.symbol)
-                        .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 72, height: 72)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Nest Secure")
-                        .font(.headline)
-                    Text(secure.visual.title)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if let warning = secure.connectionWarning {
-                        Text(warning)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                }
-
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(thermostat.isOnline ? thermostat.color : NestTheme.idle.opacity(0.7))
+                Text(label)
+                    .font(.nest(thermostat.mode == .off || !thermostat.isOnline ? 24 : 44, .light))
+                    .foregroundStyle(.white)
             }
+            .frame(width: 108, height: 108)
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+
+            Text(thermostat.name)
+                .font(.nest(16))
+                .foregroundStyle(.white)
+                .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(thermostat.name), \(thermostat.summary)")
+    }
+
+    private var label: String {
+        if !thermostat.isOnline { return "—" }
+        if thermostat.mode == .off { return "Off" }
+        if let text = thermostat.centerText { return text }
+        return "\(thermostat.target)"
     }
 }
 
-private struct AddSecureTile: View {
+private struct AddCircle: View {
     var body: some View {
-        NestCard {
-            HStack(spacing: 16) {
-                ZStack {
-                    Circle().stroke(NestTheme.logoGray.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    Image(systemName: "plus")
-                        .font(.system(size: 28, weight: .light))
-                        .foregroundStyle(NestTheme.logoGray)
-                }
-                .frame(width: 72, height: 72)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Add Nest Secure")
-                        .font(.headline)
-                    Text("Connect your Nest Guard through your own server")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+                Image(systemName: "plus")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(.white)
             }
+            .frame(width: 108, height: 108)
+
+            Text("Add a product")
+                .font(.nest(16))
+                .foregroundStyle(.white)
         }
         .accessibilityElement(children: .combine)
     }

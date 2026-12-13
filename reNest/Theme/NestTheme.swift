@@ -2,8 +2,9 @@
 //  NestTheme.swift
 //  reNest
 //
-//  Colors and small shared pieces for the classic Nest look: thin type, soft cards,
-//  and full-bleed color that tells you what the device is doing.
+//  Colors, type and buttons for the classic Nest look, sampled from screenshots of the
+//  old app: flat full-bleed color on the thermostat, an overcast sky on the home
+//  screen, and a bright blue header on the setup screens.
 //
 
 import SwiftUI
@@ -20,20 +21,62 @@ extension Color {
     }
 }
 
+extension Font {
+    /// The old app used a rounded geometric sans (Nest Sans). Avenir Next is the closest
+    /// face that ships with iOS.
+    static func nest(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+        let face: String
+        switch weight {
+        case .ultraLight, .thin: face = "AvenirNext-UltraLight"
+        case .light: face = "AvenirNext-UltraLight"
+        case .medium: face = "AvenirNext-Medium"
+        case .semibold: face = "AvenirNext-DemiBold"
+        case .bold, .heavy, .black: face = "AvenirNext-Bold"
+        default: face = "AvenirNext-Regular"
+        }
+        return .custom(face, size: size, relativeTo: style)
+    }
+}
+
 enum NestTheme {
     /// The wordmark gray.
     static let logoGray = Color(hex: 0x7B858E)
 
-    /// Classic sky-blue gradient, used on the welcome and setup screens.
-    static let sky = gradient(0x2F80ED, 0x56CCF2)
+    // Shared blues (setup screens)
+    static let blue = Color(hex: 0x30B5FF)
+    static let button = Color(hex: 0x25B7FF)
+    static let pageBackground = Color(hex: 0xFAFAFA)
+    static let successBackground = Color(hex: 0xF0F7EE)
+    static let titleText = Color(hex: 0x454647)
+    static let bodyText = Color(hex: 0x7C8084)
 
-    // Thermostat
-    static let heat = gradient(0xF5791F, 0xE0431A)
-    static let cool = gradient(0x1E90F2, 0x0B5CC0)
-    static let idle = gradient(0x4C535C, 0x2D3238)
+    // Home screen: an overcast, gray-blue sky.
+    static let homeSky = LinearGradient(
+        colors: [Color(hex: 0x5E7489), Color(hex: 0x6E8492), Color(hex: 0x8197A2), Color(hex: 0x899DA6)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+    static let homeDisc = LinearGradient(
+        colors: [Color(hex: 0x3A3D44), Color(hex: 0x2B2D33)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    // Thermostat: flat color, no gradient.
+    static let heat = Color(hex: 0xEA6D00)
+    static let heatDisc = Color(hex: 0xEB7800)
+    static let heatDivider = Color(hex: 0xE26400)
+    static let tick = Color(hex: 0xFEE4B6)
+    static let cool = Color(hex: 0x1B8CE0)
+    static let idle = Color(hex: 0x3A3D44)
 
     // Nest Secure
-    static let secureOff = idle
+    static let armedGreen = Color(hex: 0x6DD33F)
+    static let alert = Color(hex: 0xE8505B)
+    static let warning = Color(hex: 0xF3AE3D)
+
+    /// Older gradients, still used by the Secure detail screen.
+    static let secureOff = gradient(0x4C535C, 0x2D3238)
     static let secureHome = gradient(0x2DB7A3, 0x147C78)
     static let secureAway = gradient(0x3F78E0, 0x23439B)
     static let secureArming = gradient(0xF3AE3D, 0xD97A25)
@@ -49,7 +92,7 @@ enum NestTheme {
     }
 }
 
-/// White rounded card with a soft shadow, like the tiles on the old Nest home screen.
+/// White rounded card with a soft shadow.
 struct NestCard<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -62,5 +105,28 @@ struct NestCard<Content: View>: View {
                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
             )
             .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+    }
+}
+
+/// The full-width, slightly rounded button from the old setup screens.
+struct NestButtonStyle: ButtonStyle {
+    var filled = true
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.nest(17, .medium))
+            .foregroundStyle(filled ? Color.white : NestTheme.blue)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(filled ? NestTheme.button : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(NestTheme.button, lineWidth: filled ? 0 : 1.5)
+            )
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
