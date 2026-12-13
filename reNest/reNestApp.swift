@@ -13,6 +13,10 @@ struct reNestApp: App {
     @State private var thermostats = ThermostatStore()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        FontRegistration.registerBundledFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

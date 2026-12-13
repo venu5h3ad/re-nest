@@ -74,7 +74,8 @@ reNest/
   Models/SecureModels.swift         Nest Secure status + command models
   Services/Thermostat/              ThermostatStore, NLEBackend, HomebridgeBackend, shared types
   Services/                         SecureAPI (REST + SSE), SecureStore, Keychain
-  Theme/NestTheme.swift             colors, Avenir Next type, button style
+  Theme/NestTheme.swift             colors, Google Sans type, button style
+  Fonts/                            Google Sans (SIL Open Font License; OFL.txt included)
   Views/Home, Thermostat, Secure, Setup, Settings
 ```
 

@@ -52,6 +52,7 @@ struct SetupFlowView: View {
     }
 
     var startAtProducts = false
+    var startAtSecure = false
     var onClose: () -> Void
 
     @Environment(SecureStore.self) private var secure
@@ -73,10 +74,12 @@ struct SetupFlowView: View {
     @State private var thermoTester = ThermostatTester()
     @State private var secureTester = ConnectionTester()
 
-    init(startAtProducts: Bool = false, onClose: @escaping () -> Void) {
+    init(startAtProducts: Bool = false, startAtSecure: Bool = false, onClose: @escaping () -> Void) {
         self.startAtProducts = startAtProducts
+        self.startAtSecure = startAtSecure
         self.onClose = onClose
-        _step = State(initialValue: startAtProducts ? .products : .welcome)
+        _step = State(initialValue: startAtSecure ? .secureHelp : (startAtProducts ? .products : .welcome))
+        _product = State(initialValue: startAtSecure ? .secure : nil)
     }
 
     var body: some View {
@@ -84,7 +87,7 @@ struct SetupFlowView: View {
             header
 
             ZStack {
-                background.ignoresSafeArea()
+                pageBackground.ignoresSafeArea()
                 ScrollView {
                     page
                         .padding(.horizontal, 24)
@@ -99,9 +102,13 @@ struct SetupFlowView: View {
         .animation(.easeInOut(duration: 0.2), value: step)
     }
 
-    private var background: Color {
-        if case .success = step { return NestTheme.successBackground }
-        return NestTheme.pageBackground
+    @ViewBuilder
+    private var pageBackground: some View {
+        switch step {
+        case .welcome: NestTheme.sky
+        case .success: NestTheme.successBackground
+        default: NestTheme.pageBackground
+        }
     }
 
     // MARK: Header
@@ -214,19 +221,25 @@ struct SetupFlowView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image("renest-logo")
+            Image("renest-logo-white")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 44)
+                .frame(height: 48)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .padding(.vertical, 28)
                 .accessibilityLabel("reNest")
-            title("Welcome")
-            paragraph("reNest brings the classic Nest look to Nest hardware that still works after Google's cloud went away. Add the products you have, one at a time.")
+            Text("Welcome")
+                .font(.nest(30, .medium))
+                .foregroundStyle(.white)
+            Text("reNest brings the classic Nest look to Nest hardware that still works after Google's cloud went away. Add the products you have, one at a time.")
+                .font(.nest(17))
+                .foregroundStyle(.white.opacity(0.92))
+                .fixedSize(horizontal: false, vertical: true)
             Button("Add a product") { step = .products }
-                .buttonStyle(NestButtonStyle())
+                .buttonStyle(NestButtonStyle(onGradient: true))
+                .padding(.top, 12)
             Button("Skip for now", action: onClose)
-                .buttonStyle(NestButtonStyle(filled: false))
+                .buttonStyle(NestButtonStyle(filled: false, onGradient: true))
         }
     }
 

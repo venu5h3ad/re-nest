@@ -20,6 +20,7 @@ struct HomeView: View {
     @Environment(ThermostatStore.self) private var store
     @State private var showSettings = false
     @State private var showAddProduct = false
+    @State private var showSecureSetup = false
 
     var body: some View {
         NavigationStack {
@@ -31,10 +32,10 @@ struct HomeView: View {
                     header
                     ScrollView {
                         VStack(spacing: 40) {
-                            if secure.isConfigured { secureHero }
+                            secureHero
                             circles
                         }
-                        .padding(.top, secure.isConfigured ? 12 : 40)
+                        .padding(.top, 12)
                         .padding(.bottom, 40)
                         .frame(maxWidth: .infinity)
                     }
@@ -52,6 +53,9 @@ struct HomeView: View {
             .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(isPresented: $showAddProduct) {
                 SetupFlowView(startAtProducts: true) { showAddProduct = false }
+            }
+            .fullScreenCover(isPresented: $showSecureSetup) {
+                SetupFlowView(startAtSecure: true) { showSecureSetup = false }
             }
         }
         .task { await store.run() }
@@ -107,37 +111,68 @@ struct HomeView: View {
         .padding(.horizontal, 8)
     }
 
+    /// The big circle at the top. With a Nest Secure it shows Home / Away / Off and opens the
+    /// alarm screen; without one it invites you to set it up.
+    @ViewBuilder
     private var secureHero: some View {
-        NavigationLink(value: Route.secure) {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle().fill(NestTheme.homeDisc)
-                    Circle().stroke(secure.visual.ringColor, lineWidth: 6)
-                    Image(systemName: secure.visual.heroSymbol)
-                        .font(.system(size: 46))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 128, height: 128)
-                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        if secure.isConfigured {
+            NavigationLink(value: Route.secure) {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle().fill(NestTheme.homeDisc)
+                        Circle().stroke(secure.visual.ringColor, lineWidth: 6)
+                        Image(systemName: secure.visual.heroSymbol)
+                            .font(.system(size: 46))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 128, height: 128)
+                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
 
-                Text(secure.visual.word)
-                    .font(.nest(48, .light))
-                    .foregroundStyle(.white)
-                Text(secure.config?.homeName ?? "Home")
-                    .font(.nest(18))
-                    .foregroundStyle(.white.opacity(0.85))
-                if let warning = secure.connectionWarning {
-                    Text(warning)
-                        .font(.nest(13))
+                    Text(secure.visual.word)
+                        .font(.nest(48))
+                        .foregroundStyle(.white)
+                    Text(secure.config?.homeName ?? "Home")
+                        .font(.nest(18))
                         .foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+                    if let warning = secure.connectionWarning {
+                        Text(warning)
+                            .font(.nest(13))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                    }
                 }
             }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens Nest Secure")
+        } else {
+            Button {
+                showSecureSetup = true
+            } label: {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle().fill(NestTheme.homeDisc)
+                        Circle().stroke(.white.opacity(0.35), lineWidth: 6)
+                        Image(systemName: "house")
+                            .font(.system(size: 46))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 128, height: 128)
+                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+
+                    Text("Set up")
+                        .font(.nest(48))
+                        .foregroundStyle(.white)
+                    Text("Nest Secure")
+                        .font(.nest(18))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Starts Nest Secure setup")
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Nest Secure")
     }
 
     private var circles: some View {

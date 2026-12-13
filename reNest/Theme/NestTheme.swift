@@ -2,7 +2,7 @@
 //  NestTheme.swift
 //  reNest
 //
-//  Colors, type and buttons for the classic Nest look, sampled from screenshots of the
+//  Colors, type (Google Sans) and buttons for the classic Nest look, sampled from screenshots of the
 //  old app: flat full-bleed color on the thermostat, an overcast sky on the home
 //  screen, and a bright blue header on the setup screens.
 //
@@ -22,17 +22,15 @@ extension Color {
 }
 
 extension Font {
-    /// The old app used a rounded geometric sans (Nest Sans). Avenir Next is the closest
-    /// face that ships with iOS.
+    /// Google Sans (SIL Open Font License, see reNest/Fonts). It has Regular, Medium,
+    /// SemiBold and Bold, so the lightest weights map to Regular.
     static func nest(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
         let face: String
         switch weight {
-        case .ultraLight, .thin: face = "AvenirNext-UltraLight"
-        case .light: face = "AvenirNext-UltraLight"
-        case .medium: face = "AvenirNext-Medium"
-        case .semibold: face = "AvenirNext-DemiBold"
-        case .bold, .heavy, .black: face = "AvenirNext-Bold"
-        default: face = "AvenirNext-Regular"
+        case .medium: face = "GoogleSans-Medium"
+        case .semibold: face = "GoogleSans-SemiBold"
+        case .bold, .heavy, .black: face = "GoogleSans-Bold"
+        default: face = "GoogleSans-Regular"
         }
         return .custom(face, size: size, relativeTo: style)
     }
@@ -50,12 +48,22 @@ enum NestTheme {
     static let titleText = Color(hex: 0x454647)
     static let bodyText = Color(hex: 0x7C8084)
 
-    // Home screen: an overcast, gray-blue sky.
-    static let homeSky = LinearGradient(
+    /// The classic reNest sky: the blue gradient from the first version of the app.
+    static let sky = LinearGradient(
+        colors: [Color(hex: 0x2F80ED), Color(hex: 0x56CCF2)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    /// The overcast gray-blue of the old Nest home screen, kept in case you want it back.
+    static let overcast = LinearGradient(
         colors: [Color(hex: 0x5E7489), Color(hex: 0x6E8492), Color(hex: 0x8197A2), Color(hex: 0x899DA6)],
         startPoint: .top,
         endPoint: .bottom
     )
+
+    /// Home screen background. Swap `sky` for `overcast` to get the gray look back.
+    static let homeSky = sky
     static let homeDisc = LinearGradient(
         colors: [Color(hex: 0x3A3D44), Color(hex: 0x2B2D33)],
         startPoint: .top,
@@ -111,21 +119,28 @@ struct NestCard<Content: View>: View {
 /// The full-width, slightly rounded button from the old setup screens.
 struct NestButtonStyle: ButtonStyle {
     var filled = true
+    /// For use on the blue gradient: white button with blue text, or a white outline.
+    var onGradient = false
     @Environment(\.isEnabled) private var isEnabled
+
+    init(filled: Bool = true, onGradient: Bool = false) {
+        self.filled = filled
+        self.onGradient = onGradient
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.nest(17, .medium))
-            .foregroundStyle(filled ? Color.white : NestTheme.blue)
+            .foregroundStyle(onGradient ? (filled ? NestTheme.blue : Color.white) : (filled ? Color.white : NestTheme.blue))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(filled ? NestTheme.button : Color.clear)
+                    .fill(filled ? (onGradient ? Color.white : NestTheme.button) : Color.clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(NestTheme.button, lineWidth: filled ? 0 : 1.5)
+                    .stroke(onGradient ? Color.white : NestTheme.button, lineWidth: filled ? 0 : 1.5)
             )
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
