@@ -20,7 +20,7 @@
 
 import Foundation
 
-nonisolated actor HomebridgeSession {
+actor HomebridgeSession {
     private var token: String?
 
     func validToken(login: @Sendable () async throws -> String) async throws -> String {
