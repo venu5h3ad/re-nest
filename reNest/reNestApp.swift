@@ -9,9 +9,19 @@ import SwiftUI
 
 @main
 struct reNestApp: App {
+    @State private var secure = SecureStore()
+    @State private var thermostat = ThermostatModel()
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(secure)
+                .environment(thermostat)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // iOS drops the live connection while the app is in the background.
+            if phase == .active { secure.resume() }
         }
     }
 }

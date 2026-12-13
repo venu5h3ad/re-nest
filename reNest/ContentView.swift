@@ -8,26 +8,18 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(SecureStore.self) private var secure
+    @AppStorage("setupComplete") private var setupComplete = false
+
     var body: some View {
-        ZStack {
-            LinearGradient.nestBackground
-                .ignoresSafeArea()
+        Group {
+            if setupComplete {
+                HomeView()
+            } else {
+                SetupFlowView()
+            }
         }
+        .animation(.easeInOut(duration: 0.3), value: setupComplete)
+        .task { secure.start() }
     }
-}
-
-extension LinearGradient {
-    /// Classic blue sky-style gradient. Adjust the two colors to match the web app.
-    static let nestBackground = LinearGradient(
-        colors: [
-            Color(red: 0x2F / 255, green: 0x80 / 255, blue: 0xED / 255), // #2F80ED (top)
-            Color(red: 0x56 / 255, green: 0xCC / 255, blue: 0xF2 / 255)  // #56CCF2 (bottom)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-}
-
-#Preview {
-    ContentView()
 }
