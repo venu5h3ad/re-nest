@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(ThermostatStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var showAddProduct = false
+    @AppStorage("setupComplete") private var setupComplete = false
     @State private var pendingDisconnect: Disconnect?
 
     private enum Disconnect: Identifiable {
@@ -58,6 +59,10 @@ struct SettingsView: View {
                         Text("Nothing added yet.").foregroundStyle(.secondary)
                     }
                     Button("Add a product") { showAddProduct = true }
+                    Button("Run setup again") {
+                        setupComplete = false
+                        dismiss()
+                    }
                 }
 
                 if let problem = store.problem {

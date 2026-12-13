@@ -21,12 +21,12 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showAddProduct = false
     @State private var showSecureSetup = false
+    @AppStorage("setupComplete") private var setupComplete = false
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                NestTheme.homeSky.ignoresSafeArea()
-                clouds
+                SkyBackground(gradient: NestTheme.homeSky)
 
                 VStack(spacing: 0) {
                     header
@@ -63,25 +63,11 @@ struct HomeView: View {
 
     // MARK: Pieces
 
-    private var clouds: some View {
-        Color.clear
-            .frame(height: 340)
-            .overlay {
-                Image("cloud-bg")
-                    .resizable()
-                    .scaledToFill()
-                    .opacity(0.5)
-            }
-            .clipped()
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     private var header: some View {
         HStack {
             Menu {
                 Button("Add a product", systemImage: "plus") { showAddProduct = true }
+                Button("Run setup again", systemImage: "arrow.counterclockwise") { setupComplete = false }
                 Button("Settings", systemImage: "gearshape") { showSettings = true }
             } label: {
                 Image(systemName: "line.3.horizontal")

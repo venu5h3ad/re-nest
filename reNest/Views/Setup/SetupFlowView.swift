@@ -105,7 +105,7 @@ struct SetupFlowView: View {
     @ViewBuilder
     private var pageBackground: some View {
         switch step {
-        case .welcome: NestTheme.sky
+        case .welcome: SkyBackground()
         case .success: NestTheme.successBackground
         default: NestTheme.pageBackground
         }
