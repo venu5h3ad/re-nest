@@ -14,7 +14,11 @@ Google's cloud. You add the products you have; each one connects through a serve
 > above are community work with no warranty. None of this is a certified alarm system; keep
 > working smoke and CO detectors.
 
+
 ## What's in the app
+
+- (also all media contents under the ReNest folder
+ are open for other projects)
 
 - **Home screen**: overcast sky with clouds, the wordmark between a menu and a gear, a big
   Home/Away circle if you have a Nest Secure, and one round button per thermostat (orange
