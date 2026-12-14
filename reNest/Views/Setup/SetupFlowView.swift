@@ -100,6 +100,11 @@ struct SetupFlowView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
+
+                if step == .testing {
+                    NestLoadingView(caption: "Connecting…")
+                        .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.2), value: step)

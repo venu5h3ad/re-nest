@@ -17,6 +17,8 @@ import Observation
 final class ThermostatStore {
     private(set) var thermostats: [Thermostat] = []
     private(set) var problem: String?
+    /// True once the first refresh has finished, whether or not it found anything.
+    private(set) var hasLoaded = false
     private(set) var nleAddress: String?
     private(set) var homebridgeAddress: String?
     private(set) var demoEnabled: Bool
@@ -144,6 +146,7 @@ final class ThermostatStore {
     func run() async {
         if nestCloud.isEnabled { Task { await nestCloud.refresh() } }
         await refresh()
+        hasLoaded = true
         var beat = 0
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(6))
