@@ -7,7 +7,7 @@ Google's cloud. You add the products you have; each one connects through a serve
 | --- | --- | --- |
 | Nest Learning Thermostat, Gen 1 and 2 | [NoLongerEvil](https://github.com/codykociemba/NoLongerEvil-Thermostat) self-hosted server | The thermostat needs NoLongerEvil firmware so it checks in to that server. Google ended online support for these models on 25 Oct 2025. |
 | Nest thermostats (and any HomeKit thermostat) | [Homebridge](https://homebridge.io) + [Nest Accfactory](https://github.com/n0rt0nthec4t/homebridge-nest-accfactory) | Accfactory signs in to your Google/Nest account. reNest talks to Homebridge's web API. Homebridge must run in insecure mode (`-I`). |
-| Nest cameras, direct from your account | Google Home account, using the refresh token from the Nest Accfactory sign-in helper | The phone does what Accfactory does: signs in, finds cameras, and sets up WebRTC live video. No server, no HomeKit. Unofficial Google endpoints; can break. Needs the WebRTC package (below). |
+| Nest cameras, direct from your account | Google Home account, using the refresh token from the Nest Accfactory sign-in helper | The phone does what Accfactory does: signs in, finds cameras, and sets up WebRTC live video. No server needed. Unofficial Google endpoints; can break. Needs the WebRTC package (below). |
 | Nest Secure (Guard, Detect, Tag) | [nest-secure-resurrection](https://github.com/osahum/nest-secure-resurrection) server | Optional. Only needed if you own a Nest Secure. |
 | Demo thermostat | nothing | Simulated, for trying the dial. |
 
@@ -41,13 +41,6 @@ default. Open the **reNest** target, then the **Info** tab, and add:
 | `App Transport Security Settings` > `Allows Local Networking` | `YES` |
 | `Privacy - Local Network Usage Description` | `reNest connects to your Nest servers on your home network.` |
 
-For Apple Home (cameras, Protect), also in **Signing & Capabilities**, click **+ Capability** and
-add **HomeKit**, and in the Info tab add:
-
-| Key | Value |
-| --- | --- |
-
-HomeKit doesn't work in the simulator with real devices, so test it on your iPhone.
 
 For direct Nest camera video, add Google's WebRTC library: **File > Add Package Dependencies**, enter
 `https://github.com/stasel/WebRTC`, and add the **WebRTC** product to the reNest target. Without it the app
