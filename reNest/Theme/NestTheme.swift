@@ -61,9 +61,18 @@ enum NestTheme {
         endPoint: .bottom
     )
 
+    /// The blue of the old Nest launch and sign-in screens, sampled from the real app.
+    static let launch = LinearGradient(
+        colors: [Color(hex: 0x3373CF), Color(hex: 0x4482CF), Color(hex: 0x4E92C9), Color(hex: 0x62A2C8), Color(hex: 0x79AECA), Color(hex: 0x8AB7CB)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+    /// The cyan of the spinning arc on the launch screen.
+    static let spinner = Color(hex: 0x0FD5FA)
+
     /// The overcast gray-blue of the old Nest home screen, kept in case you want it back.
     static let overcast = LinearGradient(
-        colors: [Color(hex: 0x5E7489), Color(hex: 0x6E8492), Color(hex: 0x8197A2), Color(hex: 0x899DA6)],
+        colors: [Color(hex: 0x475C75), Color(hex: 0x596F85), Color(hex: 0x6B8499), Color(hex: 0x7F94A1), Color(hex: 0x8E9491), Color(hex: 0x989486)],
         startPoint: .top,
         endPoint: .bottom
     )
