@@ -15,22 +15,26 @@ struct HomeView: View {
         case thermostat(String)
         case secure
         case nestCamera(String)
+        case menu
+        case messages
     }
 
     @Environment(SecureStore.self) private var secure
     @Environment(ThermostatStore.self) private var store
-    @State private var showSettings = false
+    @State private var showDrawer = false
+    @State private var path: [Route] = []
     @State private var showAddProduct = false
     @State private var showSecureSetup = false
     @AppStorage("setupComplete") private var setupComplete = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack(alignment: .top) {
                 SkyBackground(gradient: NestTheme.homeSky)
 
                 VStack(spacing: 0) {
                     header
+                    if showDrawer { drawer.transition(.move(edge: .top).combined(with: .opacity)) }
                     ScrollView {
                         VStack(spacing: 40) {
                             secureHero
@@ -50,9 +54,10 @@ struct HomeView: View {
                 case .thermostat(let id): ThermostatDetailView(id: id)
                 case .secure: SecureDetailView()
                 case .nestCamera(let id): NestCameraView(id: id)
+                case .menu: HomeMenuView()
+                case .messages: MessagesView()
                 }
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(isPresented: $showAddProduct) {
                 SetupFlowView(startAtProducts: true) { showAddProduct = false }
             }
@@ -67,16 +72,14 @@ struct HomeView: View {
 
     private var header: some View {
         HStack {
-            Menu {
-                Button("Add a product", systemImage: "plus") { showAddProduct = true }
-                Button("Run setup again", systemImage: "arrow.counterclockwise") { setupComplete = false }
-                Button("Settings", systemImage: "gearshape") { showSettings = true }
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) { showDrawer.toggle() }
             } label: {
-                Image(systemName: "line.3.horizontal")
+                Image(systemName: showDrawer ? "chevron.up" : "line.3.horizontal")
                     .font(.system(size: 22))
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Menu")
+            .accessibilityLabel(showDrawer ? "Close menu" : "Menu")
 
             Spacer()
             Image("renest-logo-white")
@@ -87,7 +90,7 @@ struct HomeView: View {
             Spacer()
 
             Button {
-                showSettings = true
+                path.append(.menu)
             } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 21))
@@ -97,6 +100,55 @@ struct HomeView: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 8)
+    }
+
+    /// The pull-down area from the old app: who you are, plus Messages and Support.
+    private var drawer: some View {
+        VStack(spacing: 22) {
+            VStack(spacing: 8) {
+                Text("re")
+                    .font(.nest(44, .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 80, height: 80)
+                    .background(Circle().fill(NestTheme.iconDisc))
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                Text(secure.config?.homeName ?? "My Home")
+                    .font(.nest(18))
+                    .foregroundStyle(.white)
+            }
+
+            HStack(spacing: 56) {
+                Button {
+                    withAnimation { showDrawer = false }
+                    path.append(.messages)
+                } label: {
+                    drawerCircle("bubble.fill", "Messages", top: 0x37BDFB, bottom: 0x1BA2F9)
+                }
+                Link(destination: URL(string: "https://github.com/venu5h3ad/re-nest/issues")!) {
+                    drawerCircle("info", "Support", top: 0xFFA747, bottom: 0xFF8627)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
+        )
+    }
+
+    private func drawerCircle(_ symbol: String, _ title: String, top: UInt32, bottom: UInt32) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 34, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)], startPoint: .top, endPoint: .bottom)))
+                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+            Text(title)
+                .font(.nest(16))
+                .foregroundStyle(.white)
+        }
     }
 
     /// The big circle at the top. With a Nest Secure it shows Home / Away / Off and opens the
