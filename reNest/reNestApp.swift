@@ -11,6 +11,7 @@ import SwiftUI
 struct reNestApp: App {
     @State private var secure = SecureStore()
     @State private var thermostats = ThermostatStore()
+    @State private var weather = WeatherStore()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -22,6 +23,7 @@ struct reNestApp: App {
             ContentView()
                 .environment(secure)
                 .environment(thermostats)
+                .environment(weather)
         }
         .onChange(of: scenePhase) { _, phase in
             // iOS drops the live connection while the app is in the background.

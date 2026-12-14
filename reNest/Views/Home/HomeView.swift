@@ -24,7 +24,9 @@ struct HomeView: View {
     @State private var showDrawer = false
     @State private var path: [Route] = []
     @State private var showAddProduct = false
-    @State private var showSecureSetup = false
+    @State private var showLocation = false
+    @AppStorage("homeName") private var homeName = ""
+    @Environment(WeatherStore.self) private var weather
     @AppStorage("setupComplete") private var setupComplete = false
 
     var body: some View {
@@ -61,11 +63,10 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showAddProduct) {
                 SetupFlowView(startAtProducts: true) { showAddProduct = false }
             }
-            .fullScreenCover(isPresented: $showSecureSetup) {
-                SetupFlowView(startAtSecure: true) { showSecureSetup = false }
-            }
+            .sheet(isPresented: $showLocation) { HomeLocationView() }
         }
         .task { await store.run() }
+        .task { await weather.run() }
     }
 
     // MARK: Pieces
@@ -112,7 +113,7 @@ struct HomeView: View {
                     .frame(width: 80, height: 80)
                     .background(Circle().fill(NestTheme.iconDisc))
                     .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
-                Text(secure.config?.homeName ?? "My Home")
+                Text(displayHomeName)
                     .font(.nest(18))
                     .foregroundStyle(.white)
             }
@@ -154,68 +155,68 @@ struct HomeView: View {
         }
     }
 
-    /// The big circle at the top. With a Nest Secure it shows Home / Away / Off and opens the
-    /// alarm screen; without one it invites you to set it up.
-    @ViewBuilder
+    /// The big circle at the top. It is always there. With a Nest Secure it shows Home / Away /
+    /// Off and opens the alarm screen; without one it is simply your home. Underneath, the
+    /// home's name and its weather flip back and forth.
     private var secureHero: some View {
-        if secure.isConfigured {
-            NavigationLink(value: Route.secure) {
-                VStack(spacing: 8) {
-                    ZStack {
-                        Circle().fill(NestTheme.homeDisc)
-                        Circle().stroke(secure.visual.ringColor, lineWidth: 6)
-                        Image(systemName: secure.visual.heroSymbol)
-                            .font(.system(size: 46))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 128, height: 128)
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        let configured = secure.isConfigured
+        let ring: Color = configured ? secure.visual.ringColor : .white.opacity(0.35)
+        let symbol = configured ? secure.visual.heroSymbol : "house.fill"
+        let word = configured ? secure.visual.word : "Home"
 
-                    Text(secure.visual.word)
-                        .font(.nest(48))
-                        .foregroundStyle(.white)
-                    Text(secure.config?.homeName ?? "Home")
-                        .font(.nest(18))
-                        .foregroundStyle(.white.opacity(0.85))
-                    if let warning = secure.connectionWarning {
-                        Text(warning)
-                            .font(.nest(13))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 32)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Opens Nest Secure")
-        } else {
+        return VStack(spacing: 8) {
             Button {
-                showSecureSetup = true
+                if configured { path.append(.secure) } else { path.append(.menu) }
             } label: {
                 VStack(spacing: 8) {
                     ZStack {
                         Circle().fill(NestTheme.homeDisc)
-                        Circle().stroke(.white.opacity(0.35), lineWidth: 6)
-                        Image(systemName: "house")
+                        Circle().stroke(ring, lineWidth: 6)
+                        Image(systemName: symbol)
                             .font(.system(size: 46))
                             .foregroundStyle(.white)
                     }
                     .frame(width: 128, height: 128)
                     .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
 
-                    Text("Set up")
+                    Text(word)
                         .font(.nest(48))
                         .foregroundStyle(.white)
-                    Text("Nest Secure")
-                        .font(.nest(18))
-                        .foregroundStyle(.white.opacity(0.85))
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Starts Nest Secure setup")
+            .accessibilityHint(configured ? "Opens Nest Secure" : "Opens the home menu")
+
+            Button {
+                showLocation = true
+            } label: {
+                FlipText(lines: subtitleLines)
+                    .font(.nest(18))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(height: 26)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(subtitleLines.joined(separator: ", "))
+            .accessibilityHint("Sets the home name and location")
+
+            if let warning = secure.connectionWarning {
+                Text(warning)
+                    .font(.nest(13))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
         }
+    }
+
+    private var displayHomeName: String {
+        if let name = secure.config?.homeName, !name.isEmpty { return name }
+        return homeName.isEmpty ? "My Home" : homeName
+    }
+
+    /// What flips under the circle: the home's name, then its weather (or an invitation to add a location).
+    private var subtitleLines: [String] {
+        [displayHomeName, weather.summary ?? (weather.location == nil ? "Add home location" : "Weather unavailable")]
     }
 
     private var circles: some View {
@@ -323,5 +324,29 @@ private struct AddCircle: View {
                 .foregroundStyle(.white)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Two (or more) lines of text that take turns, pushing each other out like the old app's
+/// name-and-weather caption.
+private struct FlipText: View {
+    let lines: [String]
+    @State private var index = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Text(lines[min(index, lines.count - 1)])
+            .id(index)
+            .transition(reduceMotion ? .opacity : .push(from: .bottom))
+            .task(id: lines) {
+                index = 0
+                guard lines.count > 1 else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(4))
+                    if Task.isCancelled { break }
+                    withAnimation(.easeInOut(duration: 0.45)) { index = (index + 1) % lines.count }
+                }
+            }
+            .clipped()
     }
 }

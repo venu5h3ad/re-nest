@@ -14,8 +14,10 @@ struct HomeMenuView: View {
 
     @State private var showProducts = false
     @State private var showAddProduct = false
+    @State private var showLocation = false
 
-    private var homeName: String { secure.config?.homeName ?? "My Home" }
+    @AppStorage("homeName") private var storedName = ""
+    private var homeName: String { secure.config?.homeName ?? (storedName.isEmpty ? "My Home" : storedName) }
 
     var body: some View {
         ScrollView {
@@ -32,6 +34,8 @@ struct HomeMenuView: View {
                     .buttonStyle(.plain)
                 }
                 group {
+                    row("location.fill", "Home name and location") { showLocation = true }
+                    divider
                     row("plus", "Add product") { showAddProduct = true }
                     divider
                     row("arrow.counterclockwise", "Run setup again") { setupComplete = false }
@@ -44,6 +48,7 @@ struct HomeMenuView: View {
         .navigationBarTitleDisplayMode(.inline)
         .nestBlueBar(NestTheme.navGray)
         .sheet(isPresented: $showProducts) { SettingsView() }
+        .sheet(isPresented: $showLocation) { HomeLocationView() }
         .fullScreenCover(isPresented: $showAddProduct) {
             SetupFlowView(startAtProducts: true) { showAddProduct = false }
         }
