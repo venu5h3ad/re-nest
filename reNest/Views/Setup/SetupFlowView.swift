@@ -24,14 +24,13 @@ private enum Links {
 
 struct SetupFlowView: View {
     private enum Product {
-        case noLongerEvil, homebridge, homeKit, nestCloud, secure
+        case noLongerEvil, homebridge, nestCloud, secure
 
         var title: String {
             switch self {
             case .nestCloud: "Nest cameras (direct)"
             case .noLongerEvil: "Nest Learning Thermostat"
             case .homebridge: "Homebridge thermostats"
-            case .homeKit: "Cameras, Protect and more"
             case .secure: "Nest Secure"
             }
         }
@@ -39,7 +38,7 @@ struct SetupFlowView: View {
         var learnMore: URL {
             switch self {
             case .noLongerEvil: Links.noLongerEvil
-            case .homebridge, .homeKit, .nestCloud: Links.homebridge
+            case .homebridge, .nestCloud: Links.homebridge
             case .secure: Links.secure
             }
         }
@@ -47,7 +46,7 @@ struct SetupFlowView: View {
 
     private enum Step: Equatable {
         case welcome, products
-        case nleForm, homebridgeForm, homeKitForm, nestCloudForm, secureHelp, secureForm
+        case nleForm, homebridgeForm, nestCloudForm, secureHelp, secureForm
         case testing
         case success(String)
         case failure(String)
@@ -111,7 +110,7 @@ struct SetupFlowView: View {
         switch step {
         case .welcome: SkyBackground()
         case .success: NestTheme.successBackground
-        default: NestTheme.pageBackground
+        default: NestTheme.setupPage
         }
     }
 
@@ -145,7 +144,7 @@ struct SetupFlowView: View {
         .foregroundStyle(.white)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(NestTheme.blue.ignoresSafeArea(edges: .top))
+        .background(NestTheme.sky.ignoresSafeArea(edges: .top))
     }
 
     private var canGoBack: Bool {
@@ -157,13 +156,12 @@ struct SetupFlowView: View {
 
     private func goBack() {
         switch step {
-        case .nleForm, .homebridgeForm, .homeKitForm, .nestCloudForm, .secureHelp: step = .products
+        case .nleForm, .homebridgeForm, .nestCloudForm, .secureHelp: step = .products
         case .secureForm: step = .secureHelp
         case .failure:
             switch product {
             case .noLongerEvil: step = .nleForm
             case .homebridge: step = .homebridgeForm
-            case .homeKit: step = .homeKitForm
             case .nestCloud: step = .nestCloudForm
             case .secure: step = .secureForm
             case nil: step = .products
@@ -181,7 +179,6 @@ struct SetupFlowView: View {
         case .products: products
         case .nleForm: nleForm
         case .homebridgeForm: homebridgeForm
-        case .homeKitForm: homeKitForm
         case .nestCloudForm: nestCloudForm
         case .secureHelp: secureHelp
         case .secureForm: secureForm
@@ -260,14 +257,9 @@ struct SetupFlowView: View {
                     step = .nleForm
                 }
                 Divider()
-                productRow("homekit", "Homebridge thermostats", "Nest Accfactory, or any HomeKit thermostat") {
+                productRow("house.fill", "Homebridge thermostats", "Nest Accfactory or any Homebridge thermostat") {
                     product = .homebridge
                     step = .homebridgeForm
-                }
-                Divider()
-                productRow("video.fill", "Cameras, Protect and more", "Nest devices through Apple Home") {
-                    product = .homeKit
-                    step = .homeKitForm
                 }
                 Divider()
                 productRow("icloud.and.arrow.down", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
@@ -379,60 +371,12 @@ struct SetupFlowView: View {
         }
     }
 
-    // MARK: Apple Home (cameras, Protect and anything else Nest Accfactory exposes)
-
-    private var homeKitForm: some View {
-        let kit = store.homeKit
-        return VStack(alignment: .leading, spacing: 16) {
-            title("Cameras, Protect and more")
-            paragraph("Nest cameras, Nest Protect and newer thermostats can't talk to reNest directly. The Nest Accfactory plugin in Homebridge signs in to your Google or Nest account and shows each device in Apple's Home app. reNest then reads them from Apple Home, with live camera views included.")
-
-            numbered(1, "Install the Nest Accfactory plugin in Homebridge and sign in to your account there.")
-            numbered(2, "In the Home app, add the Homebridge bridge by scanning the QR code in Homebridge's web interface.")
-            numbered(3, "Come back here and allow reNest to use Home.")
-
-            Link("About Nest Accfactory", destination: Links.homebridge)
-                .font(.nest(15))
-                .foregroundStyle(NestTheme.blue)
-
-            switch kit.status {
-            case .off:
-                Button("Allow Home access") {
-                    product = .homeKit
-                    store.connectHomeKit()
-                }
-                .buttonStyle(NestButtonStyle())
-            case .waiting:
-                HStack(spacing: 10) {
-                    ProgressView()
-                    paragraph("Waiting for Apple Home…")
-                }
-            case .denied:
-                paragraph("reNest isn't allowed to use Home. Turn on Home for reNest in the Settings app, under Apps → reNest.")
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    Link("Open Settings", destination: url)
-                        .font(.nest(16, .medium))
-                        .foregroundStyle(NestTheme.blue)
-                }
-            case .ready:
-                paragraph("Found \(kit.thermostats.count) thermostat\(kit.thermostats.count == 1 ? "" : "s"), \(kit.protects.count) Protect and \(kit.cameras.count) camera\(kit.cameras.count == 1 ? "" : "s") in Apple Home.")
-                Button("Done") {
-                    let found = kit.thermostats.count + kit.protects.count + kit.cameras.count
-                    step = .success(found > 0
-                        ? "reNest is reading your devices from Apple Home. Cameras open to a live view when you tap them."
-                        : "Connected to Apple Home, but none of your Nest devices are there yet. Check that Nest Accfactory is running and the bridge is added in the Home app.")
-                }
-                .buttonStyle(NestButtonStyle())
-            }
-        }
-    }
-
     // MARK: Nest cameras, directly from your Google Home account
 
     private var nestCloudForm: some View {
         VStack(alignment: .leading, spacing: 16) {
             title("Nest cameras (direct)")
-            paragraph("reNest can sign in to your Google Home account itself and show live video from your Nest cameras. No Homebridge and no HomeKit needed. It does what Nest Accfactory does, using Google's internal Google Home service, which isn't an official API and could stop working.")
+            paragraph("reNest can sign in to your Google Home account itself and show live video from your Nest cameras. No Homebridge needed. It does what Nest Accfactory does, using Google's internal Google Home service, which isn't an official API and could stop working.")
 
             numbered(1, "On a Mac, download the Nest Accfactory sign-in helper (a DMG from the plugin's GitHub releases) and run it in Terminal.")
             numbered(2, "Sign in with the Google account that has your cameras.")

@@ -14,7 +14,6 @@ struct HomeView: View {
     enum Route: Hashable {
         case thermostat(String)
         case secure
-        case camera(String)
         case nestCamera(String)
     }
 
@@ -50,7 +49,6 @@ struct HomeView: View {
                 switch route {
                 case .thermostat(let id): ThermostatDetailView(id: id)
                 case .secure: SecureDetailView()
-                case .camera(let id): CameraDetailView(id: id)
                 case .nestCamera(let id): NestCameraView(id: id)
                 }
             }
@@ -175,17 +173,6 @@ struct HomeView: View {
                 .buttonStyle(.plain)
             }
 
-            ForEach(store.homeKit.protects) { protect in
-                ProtectCircle(protect: protect)
-            }
-
-            ForEach(store.homeKit.cameras) { camera in
-                NavigationLink(value: Route.camera(camera.id)) {
-                    CameraCircle(name: camera.name, reachable: camera.reachable)
-                }
-                .buttonStyle(.plain)
-            }
-
             ForEach(store.nestCloud.cameras) { camera in
                 NavigationLink(value: Route.nestCamera(camera.id)) {
                     CameraCircle(name: camera.name, reachable: true)
@@ -234,46 +221,6 @@ private struct ThermostatCircle: View {
         if thermostat.mode == .off { return "Off" }
         if let text = thermostat.centerText { return text }
         return "\(thermostat.target)"
-    }
-}
-
-private struct ProtectCircle: View {
-    let protect: HomeKitStore.Protect
-
-    private var ring: Color {
-        if !protect.reachable { return .white.opacity(0.2) }
-        if protect.smoke || protect.carbonMonoxide { return NestTheme.alert }
-        if protect.lowBattery { return NestTheme.warning }
-        return NestTheme.armedGreen
-    }
-
-    private var word: String {
-        if !protect.reachable { return "Offline" }
-        if protect.smoke { return "Smoke" }
-        if protect.carbonMonoxide { return "CO" }
-        if protect.lowBattery { return "Battery" }
-        return "OK"
-    }
-
-    var body: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                Circle().fill(NestTheme.homeDisc)
-                Circle().stroke(ring, lineWidth: 5)
-                Text(word)
-                    .font(.nest(word.count > 4 ? 20 : 30))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 108, height: 108)
-            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
-
-            Text(protect.name)
-                .font(.nest(16))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(protect.name), \(word)")
     }
 }
 

@@ -43,6 +43,12 @@ enum NestTheme {
     // Shared blues (setup screens)
     static let blue = Color(hex: 0x30B5FF)
     static let button = Color(hex: 0x25B7FF)
+    /// Soft sky-tinted page behind the setup forms, so it carries the same gradient as the header.
+    static let setupPage = LinearGradient(
+        colors: [Color(hex: 0xDCEEFD), Color(hex: 0xFAFAFA)],
+        startPoint: .top,
+        endPoint: .center
+    )
     static let pageBackground = Color(hex: 0xFAFAFA)
     static let successBackground = Color(hex: 0xF0F7EE)
     static let titleText = Color(hex: 0x454647)
