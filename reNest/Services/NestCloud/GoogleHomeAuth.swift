@@ -17,7 +17,7 @@ nonisolated struct GoogleHomeCredentials: Sendable, Equatable {
     var deviceID: String
 }
 
-nonisolated actor GoogleHomeAuth {
+actor GoogleHomeAuth {
     // Client identity used by Google Home's own sign-in, as carried by accfactory.
     private static let clientID = "498579633514-hhlrn8mcjv1427j0s19dgfoe5cqaba4l.apps.googleusercontent.com"
     private static let userAgent = "com.google.Chromecast/3.11 iSL/3.4 iPhone/17.5 hw/iPhone15_2 (gzip)"
