@@ -27,10 +27,10 @@ struct MessagesView: View {
 }
 
 extension View {
-    /// The blue navigation bar the old app used on its inner screens.
-    func nestBlueBar() -> some View {
+    /// The colored navigation bar the old app used on its inner screens (blue, or gray on the home menu).
+    func nestBlueBar(_ color: Color = NestTheme.navBlue) -> some View {
         self
-            .toolbarBackground(NestTheme.navBlue, for: .navigationBar)
+            .toolbarBackground(color, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }

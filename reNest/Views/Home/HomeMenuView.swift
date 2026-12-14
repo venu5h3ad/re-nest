@@ -21,14 +21,9 @@ struct HomeMenuView: View {
         ScrollView {
             VStack(spacing: 24) {
                 group {
-                    row("shippingbox.fill", "Connected products") { showProducts = true }
+                    Button { showProducts = true } label: { accountLabel }
+                        .buttonStyle(.plain)
                     divider
-                    row("plus", "Add product") { showAddProduct = true }
-                }
-                group {
-                    row("arrow.counterclockwise", "Run setup again") { setupComplete = false }
-                }
-                group {
                     NavigationLink {
                         LegalView()
                     } label: {
@@ -36,13 +31,18 @@ struct HomeMenuView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                group {
+                    row("plus", "Add product") { showAddProduct = true }
+                    divider
+                    row("arrow.counterclockwise", "Run setup again") { setupComplete = false }
+                }
             }
             .padding(.top, 24)
         }
-        .background(NestTheme.listBackground)
+        .background(NestTheme.listBackground.ignoresSafeArea())
         .navigationTitle(homeName)
         .navigationBarTitleDisplayMode(.inline)
-        .nestBlueBar()
+        .nestBlueBar(NestTheme.navGray)
         .sheet(isPresented: $showProducts) { SettingsView() }
         .fullScreenCover(isPresented: $showAddProduct) {
             SetupFlowView(startAtProducts: true) { showAddProduct = false }
@@ -60,6 +60,27 @@ struct HomeMenuView: View {
 
     private var divider: some View {
         Rectangle().fill(NestTheme.rowLine).frame(height: 1).padding(.leading, 72)
+    }
+
+    /// The first row: who you are, with a bigger round avatar like the original.
+    private var accountLabel: some View {
+        HStack(spacing: 16) {
+            Text("re")
+                .font(.nest(22, .medium))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(LinearGradient(colors: [Color(hex: 0x3E4A44), Color(hex: 0x1F2622)], startPoint: .top, endPoint: .bottom)))
+            Text("Account")
+                .font(.nest(18))
+                .foregroundStyle(Color(hex: 0x3F4150))
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color(hex: 0xB5BBC4))
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 56)
+        .contentShape(Rectangle())
     }
 
     private func row(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {

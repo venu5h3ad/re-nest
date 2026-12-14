@@ -135,6 +135,9 @@ struct HomeView: View {
         .background(
             LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
         )
+        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+        .zIndex(1)
     }
 
     private func drawerCircle(_ symbol: String, _ title: String, top: UInt32, bottom: UInt32) -> some View {

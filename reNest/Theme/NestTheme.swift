@@ -51,6 +51,7 @@ enum NestTheme {
     )
     /// Inner screens of the old app: the blue bar, the light list background and the round row icons.
     static let navBlue = Color(hex: 0x1A73E8)
+    static let navGray = Color(hex: 0x737578)
     static let listBackground = Color(hex: 0xF5F6F7)
     static let rowLine = Color(hex: 0xE6E8EB)
     static let iconDisc = LinearGradient(
