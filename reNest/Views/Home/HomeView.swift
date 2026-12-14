@@ -15,6 +15,7 @@ struct HomeView: View {
         case thermostat(String)
         case secure
         case camera(String)
+        case nestCamera(String)
     }
 
     @Environment(SecureStore.self) private var secure
@@ -50,6 +51,7 @@ struct HomeView: View {
                 case .thermostat(let id): ThermostatDetailView(id: id)
                 case .secure: SecureDetailView()
                 case .camera(let id): CameraDetailView(id: id)
+                case .nestCamera(let id): NestCameraView(id: id)
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -179,7 +181,14 @@ struct HomeView: View {
 
             ForEach(store.homeKit.cameras) { camera in
                 NavigationLink(value: Route.camera(camera.id)) {
-                    CameraCircle(camera: camera)
+                    CameraCircle(name: camera.name, reachable: camera.reachable)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ForEach(store.nestCloud.cameras) { camera in
+                NavigationLink(value: Route.nestCamera(camera.id)) {
+                    CameraCircle(name: camera.name, reachable: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -269,27 +278,28 @@ private struct ProtectCircle: View {
 }
 
 private struct CameraCircle: View {
-    let camera: HomeKitStore.Camera
+    let name: String
+    let reachable: Bool
 
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
                 Circle().fill(NestTheme.homeDisc)
-                Circle().stroke(.white.opacity(camera.reachable ? 0.35 : 0.15), lineWidth: 3)
-                Image(systemName: camera.reachable ? "video.fill" : "video.slash.fill")
+                Circle().stroke(.white.opacity(reachable ? 0.35 : 0.15), lineWidth: 3)
+                Image(systemName: reachable ? "video.fill" : "video.slash.fill")
                     .font(.system(size: 34))
                     .foregroundStyle(.white)
             }
             .frame(width: 108, height: 108)
             .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
 
-            Text(camera.name)
+            Text(name)
                 .font(.nest(16))
                 .foregroundStyle(.white)
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(camera.name), camera")
+        .accessibilityLabel("\(name), camera")
         .accessibilityHint("Opens live view")
     }
 }

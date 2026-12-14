@@ -22,6 +22,8 @@ final class ThermostatStore {
     private(set) var demoEnabled: Bool
     /// Cameras, Nest Protect and any thermostat that Apple Home knows about.
     let homeKit = HomeKitStore()
+    /// Cameras found directly through your Google Home / Nest account.
+    let nestCloud = NestCloudStore()
 
     @ObservationIgnored private var nle: NLEBackend?
     @ObservationIgnored private var homebridge: HomebridgeBackend?
@@ -157,6 +159,7 @@ final class ThermostatStore {
 
     /// Runs while the home screen is on screen: polls real sources and steps the demo.
     func run() async {
+        if nestCloud.isEnabled { Task { await nestCloud.refresh() } }
         await refresh()
         var beat = 0
         while !Task.isCancelled {

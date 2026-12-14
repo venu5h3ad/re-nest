@@ -14,7 +14,7 @@ struct SettingsView: View {
     @State private var pendingDisconnect: Disconnect?
 
     private enum Disconnect: Identifiable {
-        case noLongerEvil, homebridge, homeKit, secure
+        case noLongerEvil, homebridge, homeKit, nestAccount, secure
         var id: Self { self }
 
         var title: String {
@@ -22,6 +22,7 @@ struct SettingsView: View {
             case .noLongerEvil: "Disconnect NoLongerEvil?"
             case .homebridge: "Disconnect Homebridge?"
             case .homeKit: "Stop using Apple Home?"
+            case .nestAccount: "Disconnect your Nest account?"
             case .secure: "Disconnect Nest Secure?"
             }
         }
@@ -31,6 +32,7 @@ struct SettingsView: View {
             case .noLongerEvil: "reNest forgets this server and its API key. Your thermostat itself isn't changed."
             case .homebridge: "reNest forgets this Homebridge address and password. Homebridge itself isn't changed."
             case .homeKit: "reNest stops reading cameras, Protect and thermostats from Apple Home. Your Home setup isn't changed."
+            case .nestAccount: "reNest deletes the saved Google Home refresh token from this phone. Your Google account isn't changed."
             case .secure: "reNest forgets this server and its access key. Your Nest Guard itself isn't changed."
             }
         }
@@ -55,6 +57,18 @@ struct SettingsView: View {
                             : (kit.status == .denied ? "Access not allowed" : "Waiting…"))
                         Button("Stop using Apple Home", role: .destructive) { pendingDisconnect = .homeKit }
                     }
+                    if store.nestCloud.isEnabled {
+                        let cloud = store.nestCloud
+                        LabeledContent("Nest account", value: {
+                            switch cloud.status {
+                            case .ready: "\(cloud.cameras.count) cameras"
+                            case .connecting: "Connecting…"
+                            case .failed(let message): message
+                            case .off: ""
+                            }
+                        }())
+                        Button("Disconnect Nest account", role: .destructive) { pendingDisconnect = .nestAccount }
+                    }
                     if let config = secure.config {
                         LabeledContent("Nest Secure", value: config.homeName)
                         LabeledContent("Server", value: config.baseURL)
@@ -64,7 +78,7 @@ struct SettingsView: View {
                     if store.demoEnabled {
                         Toggle("Demo thermostat", isOn: Binding(get: { store.demoEnabled }, set: { store.setDemo($0) }))
                     }
-                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.homeKit.isEnabled, secure.config == nil, !store.demoEnabled {
+                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.homeKit.isEnabled, !store.nestCloud.isEnabled, secure.config == nil, !store.demoEnabled {
                         Text("Nothing added yet.").foregroundStyle(.secondary)
                     }
                     Button("Add a product") { showAddProduct = true }
@@ -110,6 +124,7 @@ struct SettingsView: View {
                     case .noLongerEvil: store.disconnectNLE()
                     case .homebridge: store.disconnectHomebridge()
                     case .homeKit: store.disconnectHomeKit()
+                    case .nestAccount: store.nestCloud.disconnect()
                     case .secure: secure.forget()
                     }
                 }

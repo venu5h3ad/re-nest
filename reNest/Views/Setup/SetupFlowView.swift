@@ -24,10 +24,11 @@ private enum Links {
 
 struct SetupFlowView: View {
     private enum Product {
-        case noLongerEvil, homebridge, homeKit, secure
+        case noLongerEvil, homebridge, homeKit, nestCloud, secure
 
         var title: String {
             switch self {
+            case .nestCloud: "Nest cameras (direct)"
             case .noLongerEvil: "Nest Learning Thermostat"
             case .homebridge: "Homebridge thermostats"
             case .homeKit: "Cameras, Protect and more"
@@ -38,7 +39,7 @@ struct SetupFlowView: View {
         var learnMore: URL {
             switch self {
             case .noLongerEvil: Links.noLongerEvil
-            case .homebridge, .homeKit: Links.homebridge
+            case .homebridge, .homeKit, .nestCloud: Links.homebridge
             case .secure: Links.secure
             }
         }
@@ -46,7 +47,7 @@ struct SetupFlowView: View {
 
     private enum Step: Equatable {
         case welcome, products
-        case nleForm, homebridgeForm, homeKitForm, secureHelp, secureForm
+        case nleForm, homebridgeForm, homeKitForm, nestCloudForm, secureHelp, secureForm
         case testing
         case success(String)
         case failure(String)
@@ -67,6 +68,8 @@ struct SetupFlowView: View {
     @State private var hbAddress = ""
     @State private var hbUser = ""
     @State private var hbPassword = ""
+    @State private var cloudToken = ""
+    @State private var cloudDevice = ""
     @State private var secureAddress = ""
     @State private var secureToken = ""
     @State private var homeName = "Home"
@@ -154,13 +157,14 @@ struct SetupFlowView: View {
 
     private func goBack() {
         switch step {
-        case .nleForm, .homebridgeForm, .homeKitForm, .secureHelp: step = .products
+        case .nleForm, .homebridgeForm, .homeKitForm, .nestCloudForm, .secureHelp: step = .products
         case .secureForm: step = .secureHelp
         case .failure:
             switch product {
             case .noLongerEvil: step = .nleForm
             case .homebridge: step = .homebridgeForm
             case .homeKit: step = .homeKitForm
+            case .nestCloud: step = .nestCloudForm
             case .secure: step = .secureForm
             case nil: step = .products
             }
@@ -178,6 +182,7 @@ struct SetupFlowView: View {
         case .nleForm: nleForm
         case .homebridgeForm: homebridgeForm
         case .homeKitForm: homeKitForm
+        case .nestCloudForm: nestCloudForm
         case .secureHelp: secureHelp
         case .secureForm: secureForm
         case .testing: testing
@@ -263,6 +268,11 @@ struct SetupFlowView: View {
                 productRow("video.fill", "Cameras, Protect and more", "Nest devices through Apple Home") {
                     product = .homeKit
                     step = .homeKitForm
+                }
+                Divider()
+                productRow("icloud.and.arrow.down", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
+                    product = .nestCloud
+                    step = .nestCloudForm
                 }
                 Divider()
                 productRow("shield.lefthalf.filled", "Nest Secure", "Guard, Detect and Tag, through your own server") {
@@ -417,6 +427,48 @@ struct SetupFlowView: View {
         }
     }
 
+    // MARK: Nest cameras, directly from your Google Home account
+
+    private var nestCloudForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title("Nest cameras (direct)")
+            paragraph("reNest can sign in to your Google Home account itself and show live video from your Nest cameras. No Homebridge and no HomeKit needed. It does what Nest Accfactory does, using Google's internal Google Home service, which isn't an official API and could stop working.")
+
+            numbered(1, "On a Mac, download the Nest Accfactory sign-in helper (a DMG from the plugin's GitHub releases) and run it in Terminal.")
+            numbered(2, "Sign in with the Google account that has your cameras.")
+            numbered(3, "Copy the Refresh token and Device ID it prints into the boxes below.")
+
+            Link("Sign-in helper instructions", destination: URL(string: "https://github.com/n0rt0nthec4t/homebridge-nest-accfactory/blob/main/tools/macos-sign-in/README.md")!)
+                .font(.nest(15))
+                .foregroundStyle(NestTheme.blue)
+
+            paragraph("The refresh token works like a password for your Google Home data. reNest keeps it in the iPhone Keychain and sends it only to Google. You can delete it any time in Settings.")
+
+            field("Refresh token", "Paste the refresh token", text: $cloudToken, secure: true)
+            field("Device ID (keep the one the helper printed)", "Optional", text: $cloudDevice)
+
+            Button("Connect") { connectNestCloud() }
+                .buttonStyle(NestButtonStyle())
+                .disabled(cloudToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    private func connectNestCloud() {
+        product = .nestCloud
+        step = .testing
+        Task {
+            if let error = await store.nestCloud.connect(refreshToken: cloudToken, deviceID: cloudDevice) {
+                step = .failure(error)
+            } else {
+                cloudToken = ""
+                let count = store.nestCloud.cameras.count
+                step = .success(count > 0
+                    ? "Found \(count == 1 ? "1 camera" : "\(count) cameras") on your Google Home account. Tap a camera on the home screen for live video."
+                    : "Signed in, but Google Home shows no cameras on this account.")
+            }
+        }
+    }
+
     // MARK: Nest Secure
 
     private func numbered(_ number: Int, _ text: String) -> some View {
@@ -529,7 +581,12 @@ struct SetupFlowView: View {
     private var testing: some View {
         VStack(alignment: .leading, spacing: 20) {
             title("Connecting…")
-            if product == .secure {
+            if product == .nestCloud {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    paragraph("Signing in to Google Home and looking for cameras…")
+                }
+            } else if product == .secure {
                 StatusRow(title: "Server reachable", phase: secureTester.reachable)
                 StatusRow(title: "Access key accepted", phase: secureTester.accepted)
                 StatusRow(title: "Nest Guard online", phase: secureTester.guardOnline)
