@@ -15,6 +15,7 @@ struct HomeView: View {
         case thermostat(String)
         case secure
         case nestCamera(String)
+        case protect(String)
         case menu
         case messages
     }
@@ -75,6 +76,8 @@ struct HomeView: View {
                 case .thermostat(let id): ThermostatDetailView(id: id)
                 case .secure: SecureDetailView()
                 case .nestCamera(let id): NestCameraView(id: id)
+                case .protect(let id):
+                    if let device = ProtectDevice.demo.first(where: { $0.id == id }) { ProtectDetailView(device: device) }
                 case .menu: HomeMenuView()
                 case .messages: MessagesView()
                 }
@@ -268,35 +271,53 @@ struct HomeView: View {
     private enum ProductTab: String, CaseIterable, Identifiable {
         case thermostats = "Thermostats"
         case cameras = "Cameras"
+        case secure = "Secure"
+        case protects = "Protects"
         var id: String { rawValue }
+    }
+
+    private var protects: [ProtectDevice] { store.debugHouse ? ProtectDevice.demo : [] }
+
+    private func count(_ item: ProductTab) -> Int {
+        switch item {
+        case .thermostats: store.thermostats.count
+        case .cameras: store.nestCloud.cameras.count
+        case .secure: secure.isConfigured ? 1 : 0
+        case .protects: protects.count
+        }
     }
 
     private var productTabs: some View {
         let columns = [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 24, alignment: .top)]
-        let thermostatCount = store.thermostats.count
-        let cameraCount = store.nestCloud.cameras.count
 
         return VStack(spacing: 26) {
-            HStack(spacing: 0) {
-                ForEach(ProductTab.allCases) { item in
-                    let count = item == .thermostats ? thermostatCount : cameraCount
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { tab = item }
-                    } label: {
-                        Text(count > 0 ? "\(item.rawValue)  \(count)" : item.rawValue)
-                            .font(.nest(15, .medium))
-                            .foregroundStyle(tab == item ? Color(hex: 0x3F4150) : .white)
-                            .padding(.horizontal, 18)
-                            .frame(height: 34)
-                            .background(Capsule().fill(tab == item ? Color.white : .clear))
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        ForEach(ProductTab.allCases) { item in
+                            let n = count(item)
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) { tab = item }
+                            } label: {
+                                Text(n > 0 ? "\(item.rawValue)  \(n)" : item.rawValue)
+                                    .font(.nest(15, .medium))
+                                    .foregroundStyle(tab == item ? Color(hex: 0x3F4150) : .white)
+                                    .padding(.horizontal, 16)
+                                    .frame(height: 34)
+                                    .background(Capsule().fill(tab == item ? Color.white : .clear))
+                            }
+                            .buttonStyle(.plain)
+                            .id(item)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(3)
+                    .background(Capsule().fill(.black.opacity(0.18)))
+                    .padding(.horizontal, 16)
                 }
+                .onChange(of: tab) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
             }
-            .padding(3)
-            .background(Capsule().fill(.black.opacity(0.18)))
             .onAppear {
-                if thermostatCount == 0, cameraCount > 0 { tab = .cameras }
+                if count(.thermostats) == 0, let first = ProductTab.allCases.first(where: { count($0) > 0 }) { tab = first }
             }
 
             LazyVGrid(columns: columns, spacing: 28) {
@@ -311,20 +332,53 @@ struct HomeView: View {
                 case .cameras:
                     ForEach(store.nestCloud.cameras) { camera in
                         NavigationLink(value: Route.nestCamera(camera.id)) {
-                            CameraCircle(name: camera.name, reachable: true)
+                            CameraCircle(name: camera.name, demo: camera.id.hasPrefix("debug-"))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                case .secure:
+                    if secure.isConfigured {
+                        NavigationLink(value: Route.secure) {
+                            SecureCircle(name: displayHomeName, visual: secure.visual)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                case .protects:
+                    ForEach(protects) { device in
+                        NavigationLink(value: Route.protect(device.id)) {
+                            ProtectCircle(device: device)
                         }
                         .buttonStyle(.plain)
                     }
                 }
 
-                Button {
-                    showAddProduct = true
-                } label: {
-                    AddCircle(title: tab == .thermostats ? "Add thermostat" : "Add camera")
+                if !(tab == .secure && secure.isConfigured), tab != .protects || protects.isEmpty {
+                    Button {
+                        showAddProduct = true
+                    } label: {
+                        AddCircle(title: addTitle)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 28)
+
+            if tab == .protects, protects.isEmpty {
+                Text("Nest Protect can't be connected yet. Turn on Demo home in Settings to see how Protects will look.")
+                    .font(.nest(13))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+            }
+        }
+    }
+
+    private var addTitle: String {
+        switch tab {
+        case .thermostats: "Add thermostat"
+        case .cameras: "Add camera"
+        case .secure: "Add Nest Secure"
+        case .protects: "Add Protect"
         }
     }
 }
@@ -391,38 +445,103 @@ private struct ThermostatCircle: View {
 
 private struct CameraCircle: View {
     let name: String
-    let reachable: Bool
+    var demo = false
 
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
                 Circle().fill(Color(hex: 0x2B3036))
-                Circle().stroke(.white.opacity(reachable ? 0.35 : 0.15), lineWidth: 3)
-                Image("product-camera")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 62, height: 78)
-                    .opacity(reachable ? 1 : 0.4)
+                if demo {
+                    SimulatedFeed(name: "")
+                        .scaleEffect(1.6)
+                        .clipShape(Circle())
+                        .allowsHitTesting(false)
+                } else {
+                    Image("product-camera")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 62, height: 78)
+                }
+                Circle().stroke(Color(hex: 0x1B8CE0), lineWidth: 3)
             }
-            .overlay(alignment: .bottomTrailing) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .bold))
+            .overlay(alignment: .bottom) {
+                Text(demo ? "LIVE" : "CAMERA")
+                    .font(.nest(9, .bold))
+                    .tracking(0.6)
                     .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(Circle().fill(Color(hex: 0x1B8CE0)))
-                    .opacity(reachable ? 1 : 0)
+                    .padding(.horizontal, 7)
+                    .frame(height: 16)
+                    .background(Capsule().fill(demo ? Color(hex: 0xE53935) : Color(hex: 0x1B8CE0)))
+                    .offset(y: 7)
             }
             .frame(width: 108, height: 108)
             .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
 
-            Text(name)
-                .font(.nest(16))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(spacing: 2) {
+                Text(name)
+                    .font(.nest(16))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(demo ? "Streaming" : "Tap to watch")
+                    .font(.nest(12))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name), camera")
         .accessibilityHint("Opens live view")
+    }
+}
+
+private struct SecureCircle: View {
+    let name: String
+    let visual: SecureStore.Visual
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(.black.opacity(0.3))
+                Circle().stroke(visual.ringColor, lineWidth: 3)
+                Image(systemName: visual.heroSymbol)
+                    .font(.system(size: 44))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 108, height: 108)
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+
+            VStack(spacing: 2) {
+                Text("Nest Secure").font(.nest(16)).foregroundStyle(.white)
+                Text(visual.word).font(.nest(12)).foregroundStyle(.white.opacity(0.75))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Nest Secure, \(visual.word)")
+    }
+}
+
+private struct ProtectCircle: View {
+    let device: ProtectDevice
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Color(hex: 0xEDEFF1))
+                Circle().stroke(device.color, lineWidth: 4)
+                Circle().fill(device.color.opacity(0.18)).padding(18)
+                Image(systemName: device.level == .ok ? "checkmark" : "exclamationmark")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(device.color)
+            }
+            .frame(width: 108, height: 108)
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+
+            VStack(spacing: 2) {
+                Text(device.name).font(.nest(16)).foregroundStyle(.white).lineLimit(1)
+                Text(device.statusText).font(.nest(12)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(device.name), Protect, \(device.statusText)")
     }
 }
 
