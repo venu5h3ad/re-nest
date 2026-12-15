@@ -150,7 +150,11 @@ struct SetupFlowView: View {
         .foregroundStyle(.white)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background((step == .products ? AnyShapeStyle(NestTheme.addBar) : AnyShapeStyle(NestTheme.sky)).ignoresSafeArea(edges: .top))
+        .background {
+            Rectangle()
+                .fill(step == .products ? AnyShapeStyle(NestTheme.addBar) : AnyShapeStyle(NestTheme.sky))
+                .ignoresSafeArea(edges: .top)
+        }
     }
 
     private var canGoBack: Bool {
