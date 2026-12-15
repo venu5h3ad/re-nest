@@ -43,6 +43,7 @@ final class SecureStore {
     private(set) var lastAlarm: AlarmPayload?
     private(set) var isBusy = false
 
+    @ObservationIgnored private var demoAlarmTask: Task<Void, Never>?
     @ObservationIgnored private let api = SecureAPI()
     @ObservationIgnored private var loop: Task<Void, Never>?
 
@@ -108,6 +109,7 @@ final class SecureStore {
     /// Turns the pretend Nest Secure on or off. Nothing leaves the phone.
     func setDemo(_ on: Bool) {
         demo = on
+        demoAlarmTask?.cancel()
         demoStatus = Self.demoHome()
     }
 
@@ -136,20 +138,53 @@ final class SecureStore {
         return g
     }
 
-    private func demoArm(_ mode: ArmMode) async {
+    private func demoArm(_ mode: ArmMode) async -> String? {
         isBusy = true
         defer { isBusy = false }
+        demoAlarmTask?.cancel()
         if mode == .disarmed {
             demoStatus.armMode = .disarmed
             demoStatus.armState = .disarmed
             demoStatus.alarmState = .notAlarming
-            return
+            demoStatus.triggerSummary = nil
+            return nil
         }
+        let open = demoStatus.detects.filter { $0.isOpen }
+        if let first = open.first {
+            return open.count == 1 ? "Close \(first.displayName) before arming." : "Close the open doors and windows before arming."
+        }
+        demoStatus.alarmState = .notAlarming
+        demoStatus.triggerSummary = nil
         demoStatus.armMode = mode
         demoStatus.armState = mode == .away ? .arming : .armed
         if mode == .away {
             try? await Task.sleep(for: .seconds(3))
-            if demoStatus.armMode == .away { demoStatus.armState = .armed }
+            if demoStatus.armMode == .away, demoStatus.armState == .arming { demoStatus.armState = .armed }
+        }
+        return nil
+    }
+
+    /// Demo only: open or close a door or window, or start and stop motion. If the alarm is armed
+    /// and that sensor is one it watches, the alarm goes off after a ten second warning.
+    func demoToggle(_ sensorID: String) {
+        guard demo, let index = demoStatus.detects.firstIndex(where: { $0.id == sensorID }) else { return }
+        var sensor = demoStatus.detects[index]
+        let isMotion = sensor.placement == "WALL"
+        if isMotion { sensor.motionDetected.toggle() } else { sensor.openCloseState = sensor.isOpen ? "CLOSED" : "OPEN" }
+        demoStatus.detects[index] = sensor
+
+        let tripped = isMotion ? sensor.motionDetected : sensor.isOpen
+        guard tripped, demoStatus.armState == .armed, demoStatus.alarmState == .notAlarming else { return }
+        // At home, only doors and windows count; away, motion counts too.
+        guard !isMotion || demoStatus.armMode == .away else { return }
+
+        demoStatus.alarmState = .prealarming
+        demoStatus.triggerSummary = isMotion ? "Motion in \(sensor.displayName)" : "\(sensor.displayName) opened"
+        demoAlarmTask?.cancel()
+        demoAlarmTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled, let self, self.demoStatus.alarmState == .prealarming else { return }
+            self.demoStatus.alarmState = .alarming
         }
     }
 
@@ -243,7 +278,7 @@ final class SecureStore {
     // MARK: Commands (each returns nil on success, or a message to show)
 
     func arm(_ mode: ArmMode, pin: String? = nil) async -> String? {
-        if demo { await demoArm(mode); return nil }
+        if demo { return await demoArm(mode) }
         guard let config else { return "Not connected to a Nest Secure server." }
         isBusy = true
         defer { isBusy = false }
@@ -257,7 +292,7 @@ final class SecureStore {
     }
 
     func disarm(pin: String) async -> String? {
-        if demo { await demoArm(.disarmed); return nil }
+        if demo { return await demoArm(.disarmed) }
         guard let config else { return "Not connected to a Nest Secure server." }
         isBusy = true
         defer { isBusy = false }

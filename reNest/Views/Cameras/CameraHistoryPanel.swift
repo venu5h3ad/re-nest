@@ -10,31 +10,45 @@
 import SwiftUI
 
 struct CameraHistoryPanel: View {
+    enum Kind: String, CaseIterable { case motion = "Motion", sound = "Sound", person = "People", clip = "Clips" }
+    enum Span: String, CaseIterable { case day = "24 HOURS", week = "7 DAYS", sixty = "60 DAYS" }
+
     struct Event: Identifiable {
-        let id = UUID()
+        let id: String
         let title: String
         let time: String
         let length: String
         let night: Bool
         let day: String
+        let kind: Kind
     }
 
-    private let events: [Event] = [
-        Event(title: "Dog bark", time: "9:48:07 AM", length: "10s", night: false, day: "Today"),
-        Event(title: "Motion • Zone 1", time: "8:05:03 AM", length: "12s", night: false, day: "Today"),
-        Event(title: "Motion • Zone 1", time: "6:55:31 AM", length: "5s", night: true, day: "Today"),
-        Event(title: "Motion • Zone 1", time: "10:22:38 PM", length: "53s", night: true, day: "Yesterday"),
-        Event(title: "Person seen", time: "7:41:12 PM", length: "21s", night: true, day: "Yesterday"),
-    ]
+    /// The event being replayed, or nil while watching live. Shared with the picture above.
+    @Binding var playing: String?
 
+    @State private var events: [Event] = [
+        Event(id: "a", title: "Dog bark", time: "9:48:07 AM", length: "10s", night: false, day: "Today", kind: .sound),
+        Event(id: "b", title: "Motion • Zone 1", time: "8:05:03 AM", length: "12s", night: false, day: "Today", kind: .motion),
+        Event(id: "c", title: "Motion • Zone 1", time: "6:55:31 AM", length: "5s", night: true, day: "Today", kind: .motion),
+        Event(id: "d", title: "Motion • Zone 1", time: "10:22:38 PM", length: "53s", night: true, day: "Yesterday", kind: .motion),
+        Event(id: "e", title: "Person seen", time: "7:41:12 PM", length: "21s", night: true, day: "Yesterday", kind: .person),
+    ]
     @State private var timeline = false
+    @State private var filter: Kind?
+    @State private var range: Span = .week
     private let panel = Color(hex: 0x414450)
+
+    private var visible: [Event] {
+        events.filter { (filter == nil || $0.kind == filter) && (range != .day || $0.day == "Today") }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                if timeline { timelineBody } else { listBody }
+                if visible.isEmpty {
+                    Text("No events").font(.nest(16)).foregroundStyle(.white.opacity(0.5)).padding(.top, 40)
+                } else if timeline { timelineBody } else { listBody }
             }
             bottomBar
         }
@@ -42,17 +56,26 @@ struct CameraHistoryPanel: View {
         .foregroundStyle(.white)
     }
 
-    private var todayCount: Int { events.filter { $0.day == "Today" }.count }
+    private var todayCount: Int { visible.filter { $0.day == "Today" }.count }
 
     private var header: some View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Today").font(.nest(21))
-                Text("\(todayCount) events").font(.nest(14)).foregroundStyle(.white.opacity(0.45))
+                Text("\(todayCount) event\(todayCount == 1 ? "" : "s")" + (filter.map { " · \($0.rawValue)" } ?? ""))
+                    .font(.nest(14)).foregroundStyle(.white.opacity(0.45))
             }
             Spacer()
-            Image("cam-filter").resizable().scaledToFit().frame(width: 24, height: 24)
-                .accessibilityLabel("Filter")
+            Menu {
+                Button("All events") { filter = nil }
+                ForEach(Kind.allCases, id: \.self) { kind in
+                    Button(kind.rawValue) { filter = kind }
+                }
+            } label: {
+                Image("cam-filter").resizable().scaledToFit().frame(width: 24, height: 24)
+                    .opacity(filter == nil ? 1 : 0.6)
+            }
+            .accessibilityLabel("Filter")
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { timeline.toggle() }
             } label: {
@@ -71,10 +94,11 @@ struct CameraHistoryPanel: View {
     private var listBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(["Today", "Yesterday"], id: \.self) { day in
-                if day == "Yesterday" {
+                if day == "Yesterday", visible.contains(where: { $0.day == day }) {
                     Text(day).font(.nest(19)).padding(.horizontal, 14).padding(.vertical, 18)
                 }
-                ForEach(events.filter { $0.day == day }) { event in
+                ForEach(visible.filter { $0.day == day }) { event in
+                    Button { play(event) } label: {
                     HStack(spacing: 14) {
                         EventThumb(night: event.night)
                             .frame(width: 196, height: 100)
@@ -84,9 +108,15 @@ struct CameraHistoryPanel: View {
                             Text(event.length).font(.nest(14)).foregroundStyle(.white.opacity(0.4))
                         }
                         Spacer(minLength: 0)
+                        if playing == event.title + " · " + event.time {
+                            Image(systemName: "play.fill").font(.system(size: 14)).foregroundStyle(Color(hex: 0x8A87D9))
+                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -97,7 +127,8 @@ struct CameraHistoryPanel: View {
 
     private var timelineBody: some View {
         VStack(spacing: 0) {
-            ForEach(events.filter { $0.day == "Today" }) { event in
+            ForEach(visible.filter { $0.day == "Today" }) { event in
+                Button { play(event) } label: {
                 HStack(alignment: .top, spacing: 0) {
                     Text(event.time)
                         .font(.nest(13))
@@ -115,6 +146,9 @@ struct CameraHistoryPanel: View {
                 }
                 .frame(height: 120, alignment: .top)
                 .padding(.leading, 14)
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.top, 4)
@@ -122,11 +156,36 @@ struct CameraHistoryPanel: View {
 
     // MARK: Bottom bar
 
+    private func play(_ event: Event) {
+        playing = event.title + " · " + event.time
+    }
+
+    private func newClip() {
+        let now = Date.now.formatted(date: .omitted, time: .standard)
+        events.insert(Event(id: UUID().uuidString, title: "Clip", time: now, length: "15s", night: false, day: "Today", kind: .clip), at: 0)
+        filter = nil
+        playing = "Clip · " + now
+    }
+
     private var bottomBar: some View {
         HStack {
-            barItem("60 DAYS") { Image("cam-days").resizable().scaledToFit() }
-            barItem("GO LIVE") { Image("cam-golive").resizable().scaledToFit() }
-            barItem("NEW CLIP") { Image(systemName: "film").resizable().scaledToFit() }
+            Menu {
+                ForEach(Span.allCases, id: \.self) { item in
+                    Button(item.rawValue.capitalized) { range = item }
+                }
+            } label: {
+                barItem(range.rawValue) { Image("cam-days").resizable().scaledToFit() }
+            }
+            Button { playing = nil } label: {
+                barItem("GO LIVE") { Image("cam-golive").resizable().scaledToFit() }
+                    .opacity(playing == nil ? 0.45 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(playing == nil)
+            Button { newClip() } label: {
+                barItem("NEW CLIP") { Image(systemName: "film").resizable().scaledToFit() }
+            }
+            .buttonStyle(.plain)
         }
         .frame(height: 68)
         .background(panel)

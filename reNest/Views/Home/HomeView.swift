@@ -76,7 +76,7 @@ struct HomeView: View {
                 case .secure: SecureDetailView()
                 case .nestCamera(let id): NestCameraView(id: id)
                 case .protect(let id):
-                    if let device = ProtectDevice.demo.first(where: { $0.id == id }) { ProtectDetailView(device: device) }
+                    ProtectDetailView(id: id)
                 case .menu: HomeMenuView()
                 case .messages: MessagesView()
                 }
@@ -267,7 +267,7 @@ struct HomeView: View {
 
     // MARK: Products, one page like the old app
 
-    private var protects: [ProtectDevice] { store.debugHouse ? ProtectDevice.demo : [] }
+    private var protects: [ProtectDevice] { store.protects }
 
     private var productTabs: some View {
         VStack(spacing: 14) {

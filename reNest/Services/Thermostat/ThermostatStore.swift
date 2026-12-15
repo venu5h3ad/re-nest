@@ -26,6 +26,8 @@ final class ThermostatStore {
     private(set) var debugHouse: Bool
     /// Cameras found directly through your Google Home / Nest account.
     let nestCloud = NestCloudStore()
+    /// Simulated Nest Protects, present only in the demo home.
+    private(set) var protects: [ProtectDevice] = []
 
     @ObservationIgnored private var nle: NLEBackend?
     @ObservationIgnored private var homebridge: HomebridgeBackend?
@@ -76,6 +78,7 @@ final class ThermostatStore {
         }
         if hasLiveSource { demoEnabled = false }
         nestCloud.setDebug(debugHouse)
+        protects = debugHouse ? ProtectDevice.demo : []
         applyDemoSetting()
     }
 
@@ -140,12 +143,18 @@ final class ThermostatStore {
         rebuild()
     }
 
+    func updateProtect(_ id: String, _ change: (inout ProtectDevice) -> Void) {
+        guard let index = protects.firstIndex(where: { $0.id == id }) else { return }
+        change(&protects[index])
+    }
+
     func setDebugHouse(_ enabled: Bool) {
         debugHouse = enabled
         UserDefaults.standard.set(enabled, forKey: Key.debug)
         demos = []
         historyLog = [:]
         nestCloud.setDebug(enabled)
+        protects = enabled ? ProtectDevice.demo : []
         applyDemoSetting()
     }
 

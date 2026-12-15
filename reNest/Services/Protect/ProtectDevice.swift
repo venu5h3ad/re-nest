@@ -3,27 +3,36 @@
 //  reNest
 //
 //  Nest Protect smoke and CO alarms. There is no live connection for these yet, so they only
-//  appear in the demo home; the home screen explains that when you have none.
+//  exist in the demo home, where they are fully simulated (see ThermostatStore.protects).
 //
 
 import SwiftUI
 
 struct ProtectDevice: Identifiable, Equatable {
     enum Level { case ok, headsUp, emergency }
+    enum Alarm { case smoke, co }
 
     let id: String
     var name: String
     var wired: Bool
-    var battery: Int?          // nil when wired with no backup reading
+    var battery: Int?
     var batteryLow = false
     var wifiOnline = true
+    var alarm: Alarm?
+    var hushed = false
+    var lastChecked: Date?
 
     var level: Level {
+        if alarm != nil { return .emergency }
         if !wifiOnline || batteryLow { return .headsUp }
         return .ok
     }
 
     var statusText: String {
+        if let alarm {
+            if hushed { return "Hushed" }
+            return alarm == .smoke ? "Smoke detected" : "Carbon monoxide detected"
+        }
         if !wifiOnline { return "Offline" }
         if batteryLow { return "Replace batteries soon" }
         return "All clear"

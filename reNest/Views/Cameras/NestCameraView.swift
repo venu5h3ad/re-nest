@@ -29,12 +29,7 @@ struct NestCameraView: View {
     @ViewBuilder
     private var content: some View {
         if let camera, camera.id.hasPrefix("debug-") {
-            VStack(spacing: 0) {
-                SimulatedFeed(name: camera.name)
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                CameraHistoryPanel()
-            }
+            DemoCameraScreen(name: camera.name)
         } else if let camera, let foyer = store.nestCloud.foyer {
             #if canImport(WebRTC)
             LiveCameraContent(camera: camera, foyer: foyer)
@@ -103,3 +98,35 @@ private struct LiveCameraContent: View {
     }
 }
 #endif
+
+/// The simulated camera: a live picture, or a replay of an event picked in the history below.
+private struct DemoCameraScreen: View {
+    let name: String
+    @State private var playing: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SimulatedFeed(name: name)
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    if let playing {
+                        ZStack(alignment: .topLeading) {
+                            Color.black.opacity(0.28)
+                            HStack(spacing: 6) {
+                                Image(systemName: "play.fill").font(.system(size: 10))
+                                Text("RECORDED · \(playing)").font(.system(size: 11, weight: .bold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color(hex: 0x5B58B8)))
+                            .padding(10)
+                        }
+                    }
+                }
+                .animation(.easeInOut(duration: 0.2), value: playing)
+            CameraHistoryPanel(playing: $playing)
+        }
+    }
+}

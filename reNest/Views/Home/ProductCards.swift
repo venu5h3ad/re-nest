@@ -253,7 +253,19 @@ struct SecureCard: View {
                 let detects = status?.detects ?? []
                 if !detects.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(detects) { SensorRow(sensor: $0) }
+                        ForEach(detects) { sensor in
+                            if secure.demo {
+                                Button { secure.demoToggle(sensor.id) } label: { SensorRow(sensor: sensor) }
+                                    .buttonStyle(.plain)
+                            } else {
+                                SensorRow(sensor: sensor)
+                            }
+                        }
+                        if secure.demo {
+                            Text("Demo: tap a sensor to open or close it. While armed, that sets off the alarm.")
+                                .font(.nest(12))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
                     }
                     .foregroundStyle(.white)
                     .font(.nest(16))
