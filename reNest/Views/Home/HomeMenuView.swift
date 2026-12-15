@@ -44,9 +44,7 @@ struct HomeMenuView: View {
             .padding(.top, 24)
         }
         .background(NestTheme.listBackground.ignoresSafeArea())
-        .navigationTitle(homeName)
-        .navigationBarTitleDisplayMode(.inline)
-        .nestBlueBar(NestTheme.navGray)
+        .nestScreen(homeName, color: NestTheme.navGray)
         .sheet(isPresented: $showProducts) { SettingsView() }
         .sheet(isPresented: $showLocation) { HomeLocationView() }
         .fullScreenCover(isPresented: $showAddProduct) {
@@ -123,8 +121,6 @@ private struct LegalView: View {
                 .padding(20)
         }
         .background(.white)
-        .navigationTitle("Legal")
-        .navigationBarTitleDisplayMode(.inline)
-        .nestBlueBar()
+        .nestScreen("Legal")
     }
 }

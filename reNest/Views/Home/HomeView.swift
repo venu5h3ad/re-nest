@@ -35,8 +35,21 @@ struct HomeView: View {
                 SkyBackground(gradient: NestTheme.homeSky)
 
                 VStack(spacing: 0) {
-                    header
-                    if showDrawer { drawer.transition(.move(edge: .top).combined(with: .opacity)) }
+                    VStack(spacing: 0) {
+                        header
+                        if showDrawer { drawer.transition(.move(edge: .top).combined(with: .opacity)) }
+                    }
+                    .background {
+                        if showDrawer {
+                            LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
+                                .ignoresSafeArea(edges: .top)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if showDrawer { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
+                    }
+                    .shadow(color: .black.opacity(showDrawer ? 0.25 : 0), radius: 8, y: 4)
+                    .zIndex(1)
                     ScrollView {
                         VStack(spacing: 40) {
                             secureHero
@@ -131,14 +144,9 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 20)
         .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
-        )
-        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
-        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
-        .zIndex(1)
     }
 
     private func drawerCircle(_ symbol: String, _ title: String, top: UInt32, bottom: UInt32) -> some View {
@@ -169,18 +177,10 @@ struct HomeView: View {
                 if configured { path.append(.secure) } else { path.append(.menu) }
             } label: {
                 VStack(spacing: 8) {
-                    ZStack {
-                        Circle().fill(NestTheme.homeDisc)
-                        Circle().stroke(ring, lineWidth: 6)
-                        Image(systemName: symbol)
-                            .font(.system(size: 46))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 128, height: 128)
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                    HeroCircle(symbol: symbol, ring: ring)
 
                     Text(word)
-                        .font(.nest(48))
+                        .font(.nest(54))
                         .foregroundStyle(.white)
                 }
             }
@@ -348,5 +348,28 @@ private struct FlipText: View {
                 }
             }
             .clipped()
+    }
+}
+
+/// The big round "button" at the top of the home screen, drawn like the old app's: a thin
+/// darker outer ring, a lighter band, and a slightly darker disc with a big white icon. All of
+/// it is translucent, so the sky shows through. Measured from a screenshot of the real app.
+private struct HeroCircle: View {
+    let symbol: String
+    /// Tint for the outer ring. Plain translucent black when there's nothing to report.
+    let ring: Color
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.black.opacity(0.07))
+            Circle().strokeBorder(ring == .white.opacity(0.35) ? Color.black.opacity(0.16) : ring, lineWidth: 3)
+            Circle().fill(.black.opacity(0.11)).padding(8)
+            Image(systemName: symbol)
+                .font(.system(size: 60))
+                .foregroundStyle(.white)
+                .offset(y: -2)
+        }
+        .frame(width: 114, height: 114)
+        .accessibilityHidden(true)
     }
 }
