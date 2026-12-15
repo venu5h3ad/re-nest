@@ -36,6 +36,17 @@ final class WeatherStore {
         return "\(snapshot.temperature(in: scale))° & \(snapshot.condition.shortName)"
     }
 
+    /// The home screen's sky: dark at night, gray-blue when it's overcast or wet, bright blue
+    /// otherwise. Falls back to the bright blue until there's a weather reading.
+    var skyGradient: LinearGradient {
+        guard let snapshot else { return NestTheme.homeSky }
+        if snapshot.dayPhase() == .night { return NestTheme.night }
+        switch snapshot.condition {
+        case .clear, .partlyCloudy: return NestTheme.homeSky
+        case .cloudy, .fog, .rain, .thunderstorm, .snow: return NestTheme.overcast
+        }
+    }
+
     func setLocation(_ new: SavedLocation?) {
         location = new
         snapshot = nil

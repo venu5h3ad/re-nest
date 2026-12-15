@@ -32,7 +32,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .top) {
-                SkyBackground(gradient: NestTheme.homeSky)
+                SkyBackground(gradient: weather.skyGradient)
 
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {

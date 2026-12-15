@@ -115,6 +115,7 @@ struct SetupFlowView: View {
         switch step {
         case .welcome: SkyBackground()
         case .success: NestTheme.successBackground
+        case .products: Color(hex: 0xF9F9F9)
         default: NestTheme.setupPage
         }
     }
@@ -124,7 +125,7 @@ struct SetupFlowView: View {
     private var header: some View {
         ZStack {
             VStack(spacing: 2) {
-                Text("Setup").font(.nest(19, .medium))
+                Text(step == .products ? "Add product" : "Setup").font(.nest(19, .medium))
                 if let subtitle = product?.title, step != .welcome, step != .products {
                     Text(subtitle).font(.nest(13)).opacity(0.8)
                 }
@@ -149,7 +150,7 @@ struct SetupFlowView: View {
         .foregroundStyle(.white)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(NestTheme.sky.ignoresSafeArea(edges: .top))
+        .background((step == .products ? AnyShapeStyle(NestTheme.addBar) : AnyShapeStyle(NestTheme.sky)).ignoresSafeArea(edges: .top))
     }
 
     private var canGoBack: Bool {
@@ -254,8 +255,10 @@ struct SetupFlowView: View {
     }
 
     private var products: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            title("What would you like to add?")
+        VStack(spacing: 14) {
+            Text("Choose the product you're setting up.")
+                .font(.nest(16))
+                .foregroundStyle(Color(hex: 0x3F4150))
             VStack(spacing: 0) {
                 productRow("thermometer.medium", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
                     product = .noLongerEvil
@@ -283,8 +286,10 @@ struct SetupFlowView: View {
                     step = .success("A demo thermostat is on your home screen. It isn't connected to anything, but it's a good way to try the dial.")
                 }
             }
-            .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xE3E5E8), lineWidth: 1))
+            .background(.white)
+            .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
+            .padding(.horizontal, -24)   // rows run edge to edge, like the original
         }
     }
 

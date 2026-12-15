@@ -77,6 +77,14 @@ enum NestTheme {
         startPoint: .top,
         endPoint: .bottom
     )
+    /// The home screen after dark, sampled from the real app.
+    static let night = LinearGradient(
+        colors: [Color(hex: 0x192131), Color(hex: 0x1B2535), Color(hex: 0x263344), Color(hex: 0x2D3A4B), Color(hex: 0x343F50)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+    /// The solid blue of the Add product bar.
+    static let addBar = Color(hex: 0x1967E5)
     /// The cyan of the spinning arc on the launch screen.
     static let spinner = Color(hex: 0x0FD5FA)
 
