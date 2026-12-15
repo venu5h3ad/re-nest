@@ -33,7 +33,7 @@ struct NestCameraView: View {
                 SimulatedFeed(name: camera.name)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
-                Spacer()
+                CameraHistoryPanel()
             }
         } else if let camera, let foyer = store.nestCloud.foyer {
             #if canImport(WebRTC)

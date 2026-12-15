@@ -242,14 +242,15 @@ struct SecureDetailView: View {
 
 // MARK: - Rows
 
-private struct SensorRow: View {
+struct SensorRow: View {
     let sensor: DetectSensor
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .light))
-                .frame(width: 30)
+            Image(asset)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 30, height: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(sensor.displayName)
                 Text(statusText)
@@ -266,11 +267,11 @@ private struct SensorRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var symbol: String {
+    private var asset: String {
         switch sensor.placement {
-        case "DOOR": sensor.isOpen ? "door.left.hand.open" : "door.left.hand.closed"
-        case "WINDOW": sensor.isOpen ? "window.vertical.open" : "window.vertical.closed"
-        default: "sensor"
+        case "DOOR": sensor.isOpen ? "sensor-door-open" : "sensor-door-closed"
+        case "WINDOW": "sensor-window-closed"
+        default: "sensor-detect"
         }
     }
 
@@ -287,7 +288,7 @@ private struct SensorRow: View {
     }
 }
 
-private struct ArmingCountdown: View {
+struct ArmingCountdown: View {
     let status: GuardStatus
 
     var body: some View {
