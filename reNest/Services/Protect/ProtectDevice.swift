@@ -40,7 +40,7 @@ nonisolated struct ProtectDevice: Identifiable, Equatable, Sendable {
         return "All clear"
     }
 
-    var color: Color {
+    @MainActor var color: Color {
         switch level {
         case .ok: Color(hex: 0x3FAE49)
         case .headsUp: Color(hex: 0xF2B21B)
