@@ -26,8 +26,20 @@ final class SecureStore {
     }
 
     private(set) var config: ServerConfig?
-    private(set) var status: GuardStatus?
-    private(set) var connection: Connection = .notConfigured
+    private var liveStatus: GuardStatus?
+    private var liveConnection: Connection = .notConfigured
+    private var demoStatus = SecureStore.demoHome()
+    private(set) var demo = false
+
+    /// The Guard's state: pretend while the demo home is on, otherwise the real server's.
+    var status: GuardStatus? {
+        get { demo ? demoStatus : liveStatus }
+        set { liveStatus = newValue }
+    }
+    var connection: Connection {
+        get { demo ? .live : liveConnection }
+        set { liveConnection = newValue }
+    }
     private(set) var lastAlarm: AlarmPayload?
     private(set) var isBusy = false
 
@@ -41,6 +53,7 @@ final class SecureStore {
     }
 
     init() {
+        demo = UserDefaults.standard.bool(forKey: "debug.fullHouse")
         let defaults = UserDefaults.standard
         if let url = defaults.string(forKey: Keys.url),
            let token = KeychainStore.load(Keys.token),
@@ -50,7 +63,7 @@ final class SecureStore {
         }
     }
 
-    var isConfigured: Bool { config != nil }
+    var isConfigured: Bool { config != nil || demo }
 
     var armMode: ArmMode { status?.armMode ?? .disarmed }
 
@@ -87,6 +100,56 @@ final class SecureStore {
         case .rejected: "Access key rejected — run setup again"
         case .reconnecting: "Can't reach your server — retrying"
         default: nil
+        }
+    }
+
+    // MARK: Demo home
+
+    /// Turns the pretend Nest Secure on or off. Nothing leaves the phone.
+    func setDemo(_ on: Bool) {
+        demo = on
+        demoStatus = Self.demoHome()
+    }
+
+    private static func demoHome() -> GuardStatus {
+        func sensor(_ id: String, _ place: String, _ placement: String, open: Bool = false, motion: Bool = false) -> DetectSensor {
+            var s = DetectSensor()
+            s.nodeId = id
+            s.whereLabel = place
+            s.placement = placement
+            s.openCloseState = open ? "OPEN" : "CLOSED"
+            s.motionDetected = motion
+            s.batteryStatus = "OK"
+            return s
+        }
+        var g = GuardStatus()
+        g.online = true
+        g.armMode = .disarmed
+        g.armState = .disarmed
+        g.batteryPercent = 100
+        g.detects = [
+            sensor("demo-1", "Front Door", "DOOR"),
+            sensor("demo-2", "Back Door", "DOOR"),
+            sensor("demo-3", "Kitchen Window", "WINDOW"),
+            sensor("demo-4", "Hallway", "WALL", motion: false),
+        ]
+        return g
+    }
+
+    private func demoArm(_ mode: ArmMode) async {
+        isBusy = true
+        defer { isBusy = false }
+        if mode == .disarmed {
+            demoStatus.armMode = .disarmed
+            demoStatus.armState = .disarmed
+            demoStatus.alarmState = .notAlarming
+            return
+        }
+        demoStatus.armMode = mode
+        demoStatus.armState = mode == .away ? .arming : .armed
+        if mode == .away {
+            try? await Task.sleep(for: .seconds(3))
+            if demoStatus.armMode == .away { demoStatus.armState = .armed }
         }
     }
 
@@ -135,6 +198,7 @@ final class SecureStore {
     }
 
     func refresh() async {
+        if demo { return }
         guard let config else { return }
         if let fresh = try? await api.status(config) {
             status = fresh
@@ -179,6 +243,7 @@ final class SecureStore {
     // MARK: Commands (each returns nil on success, or a message to show)
 
     func arm(_ mode: ArmMode, pin: String? = nil) async -> String? {
+        if demo { await demoArm(mode); return nil }
         guard let config else { return "Not connected to a Nest Secure server." }
         isBusy = true
         defer { isBusy = false }
@@ -192,6 +257,7 @@ final class SecureStore {
     }
 
     func disarm(pin: String) async -> String? {
+        if demo { await demoArm(.disarmed); return nil }
         guard let config else { return "Not connected to a Nest Secure server." }
         isBusy = true
         defer { isBusy = false }

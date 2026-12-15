@@ -17,11 +17,12 @@ Google's cloud. You add the products you have; each one connects through a serve
 
 
 
-## Test mode
+## Demo home
 
-Settings > Testing > **Test mode: full house** fills the app with pretend Nest products: six thermostats
-(heating, cooling, heat-cool, off, eco and offline) and four cameras that show a simulated picture. Nothing
-is sent anywhere. It is meant for trying every screen with no hardware and no accounts.
+Settings > Demo > **Demo home** fills the app with pretend Nest products: six thermostats (heating, cooling,
+heat-cool, off, eco and offline), four cameras that show a simulated picture, and a Nest Secure with door,
+window and motion sensors (Home / Away / Off work, any passcode disarms). Nothing is sent anywhere. It is
+meant for trying every screen with no hardware and no accounts.
 
 ## Privacy
 

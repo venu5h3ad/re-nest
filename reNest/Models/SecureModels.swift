@@ -117,6 +117,8 @@ nonisolated struct DetectSensor: Decodable, Equatable, Identifiable, Sendable {
 
     var id: String { nodeId }
 
+    init() {}
+
     var displayName: String {
         if !fixtureLabel.isEmpty { return fixtureLabel }
         if !whereLabel.isEmpty { return whereLabel }

@@ -69,7 +69,7 @@ struct SettingsView: View {
                     if store.demoEnabled {
                         Toggle("Demo thermostat", isOn: Binding(get: { store.demoEnabled }, set: { store.setDemo($0) }))
                     }
-                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.nestCloud.isEnabled, secure.config == nil, !store.demoEnabled, !store.debugHouse {
+                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.nestCloud.isEnabled, secure.config == nil, !secure.demo, !store.demoEnabled, !store.debugHouse {
                         Text("Nothing added yet.").foregroundStyle(.secondary)
                     }
                     Button("Add a product") { showAddProduct = true }
@@ -86,11 +86,11 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Test mode: full house", isOn: Binding(get: { store.debugHouse }, set: { store.setDebugHouse($0) }))
+                    Toggle("Demo home", isOn: Binding(get: { store.debugHouse }, set: { store.setDebugHouse($0); secure.setDemo($0) }))
                 } header: {
-                    Text("Testing")
+                    Text("Demo")
                 } footer: {
-                    Text("Fills the home screen with pretend Nest products: six thermostats (heating, cooling, range, off, eco, offline) and four cameras with a simulated picture. Nothing is sent anywhere. Turn it off to go back to your real products.")
+                    Text("Fills the app with pretend Nest products so you can try everything: six thermostats (heating, cooling, range, off, eco, offline), four cameras with a simulated picture, and a Nest Secure with door, window and motion sensors (any passcode works). Nothing is sent anywhere. Turn it off to go back to your real products.")
                 }
 
                 Section("About") {
