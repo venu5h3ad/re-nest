@@ -42,7 +42,7 @@ struct HomeView: View {
 
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        header
+                        header.opacity(showPicker ? 0 : 1)
                         if showDrawer { drawer.transition(.move(edge: .top).combined(with: .opacity)) }
                     }
                     .background {
@@ -86,6 +86,19 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showSupport) { SupportView { showSupport = false } }
             .fullScreenCover(isPresented: $showAddHome) { AddHomeView { showAddHome = false } }
         }
+        .overlay {
+            if showPicker {
+                PresenceOverlay(
+                    isAway: secure.isConfigured ? secure.visual == .away : presence == "away",
+                    hasSecure: secure.isConfigured,
+                    onPick: { choosePresence($0 == .away ? .away : .home) },
+                    onOpenSecure: { path.append(.secure) },
+                    onClose: { showPicker = false }
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: showPicker)
         .task { await store.run() }
         .task { await weather.run() }
     }
@@ -202,14 +215,6 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Choose Home or Away")
-            .sheet(isPresented: $showPicker) {
-                PresenceSheet(
-                    isAway: away,
-                    hasSecure: configured,
-                    onPick: { choosePresence($0 == .away ? .away : .home) },
-                    onOpenSecure: { path.append(.secure) }
-                )
-            }
             .alert("Couldn't change that", isPresented: Binding(get: { heroMessage != nil }, set: { if !$0 { heroMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -488,86 +493,140 @@ private struct HeroCircle: View {
                     .rotationEffect(.degrees(-60))
                     .padding(1.5)
             }
-            Image(systemName: symbol)
-                .font(.system(size: 60))
-                .foregroundStyle(.white)
-                .offset(y: -2)
+            if away {
+                AwayGlyph(size: 60)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 60))
+                    .foregroundStyle(.white)
+                    .offset(y: -2)
+            }
         }
         .frame(width: 114, height: 114)
         .accessibilityHidden(true)
     }
 }
 
-/// The Home / Away chooser: two big circles side by side, the current one ringed.
-private struct PresenceSheet: View {
+/// A house with a person walking out of it, drawn from two system symbols.
+private struct AwayGlyph: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Image(systemName: "house.fill")
+                .font(.system(size: size))
+                .foregroundStyle(.white)
+            Image(systemName: "figure.walk")
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x2A3340))
+                .offset(y: size * 0.1)
+        }
+        .offset(y: -2)
+    }
+}
+
+/// The Home / Away chooser. Like the old app, the screen dims and the two choices stack up the
+/// middle. Picking one spins a cyan ring around it while the change goes through, then closes.
+private struct PresenceOverlay: View {
     enum Choice { case home, away }
 
     let isAway: Bool
     let hasSecure: Bool
     let onPick: (Choice) -> Void
     let onOpenSecure: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
+
+    @State private var picked: Choice?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 26) {
-            Text("Home/Away")
-                .font(.nest(20, .medium))
-                .padding(.top, 22)
+        ZStack {
+            Color(hex: 0x16191D).opacity(0.94)
+                .ignoresSafeArea()
+                .onTapGesture { if picked == nil { onClose() } }
 
-            HStack(spacing: 44) {
-                option(.home, "Home", "house.fill", selected: !isAway)
-                option(.away, "Away", "figure.walk.departure", selected: isAway)
-            }
+            VStack(spacing: 34) {
+                option(.home, "Home", note: "No recent activity")
+                option(.away, "Away", note: nil)
 
-            VStack(spacing: 10) {
-                Text(hasSecure
-                     ? "Choosing one also arms your Nest Secure."
-                     : "Away tells your thermostats you're out, if they support it.")
-                    .font(.nest(14))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .multilineTextAlignment(.center)
-                if hasSecure {
+                if hasSecure, picked == nil {
                     Button("Open Nest Secure") {
-                        dismiss()
+                        onClose()
                         onOpenSecure()
                     }
                     .font(.nest(16))
                     .foregroundStyle(NestTheme.spinner)
+                    .padding(.top, 6)
                 }
             }
-            .padding(.horizontal, 28)
-            Spacer(minLength: 0)
+            .offset(y: -10)
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
-        .presentationDetents([.height(hasSecure ? 380 : 340)])
-        .presentationDragIndicator(.visible)
     }
 
-    private func option(_ choice: Choice, _ title: String, _ symbol: String, selected: Bool) -> some View {
-        Button {
+    private func option(_ choice: Choice, _ title: String, note: String?) -> some View {
+        let current = (choice == .away) == isAway
+        let busy = picked == choice
+        let hidden = picked != nil && !busy
+
+        return Button {
+            guard picked == nil else { return }
+            picked = choice
             onPick(choice)
-            dismiss()
+            Task {
+                try? await Task.sleep(for: .seconds(1.1))
+                onClose()
+            }
         } label: {
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 ZStack {
-                    Circle().fill(.black.opacity(0.25))
-                    Circle().strokeBorder(selected ? NestTheme.spinner : .white.opacity(0.2), lineWidth: selected ? 3 : 1.5)
-                    Image(systemName: symbol)
-                        .font(.system(size: 44))
-                        .opacity(selected ? 1 : 0.7)
+                    Circle().fill(.black.opacity(0.35))
+                    if busy { spinner }
+                    if choice == .home {
+                        Image(systemName: "house.fill").font(.system(size: 52)).offset(y: -2)
+                    } else {
+                        AwayGlyph(size: 52)
+                    }
                 }
                 .frame(width: 104, height: 104)
+
                 Text(title)
-                    .font(.nest(18, selected ? .medium : .regular))
-                    .opacity(selected ? 1 : 0.7)
+                    .font(.nest(26))
+                if let note {
+                    Text(note)
+                        .font(.nest(13))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
             }
+            .opacity(hidden ? 0 : (current || busy ? 1 : 0.6))
+            .animation(.easeInOut(duration: 0.3), value: hidden)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var spinner: some View {
+        if reduceMotion {
+            ring(degrees: -60)
+        } else {
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                ring(degrees: (t.truncatingRemainder(dividingBy: 1.0)) * 360 - 60)
+            }
+        }
+    }
+
+    private func ring(degrees: Double) -> some View {
+        Circle()
+            .trim(from: 0, to: 0.6)
+            .stroke(
+                AngularGradient(
+                    stops: [.init(color: NestTheme.spinner.opacity(0), location: 0), .init(color: NestTheme.spinner, location: 0.6)],
+                    center: .center
+                ),
+                style: StrokeStyle(lineWidth: 3, lineCap: .round)
+            )
+            .rotationEffect(.degrees(degrees))
     }
 }
