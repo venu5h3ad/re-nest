@@ -78,6 +78,7 @@ extension SecureStore.Visual {
         case .offline: "wifi.slash"
         case .prealarm, .alarm: "exclamationmark.triangle.fill"
         case .off: "house"
+        case .away: "figure.walk.departure"
         default: "house.fill"
         }
     }

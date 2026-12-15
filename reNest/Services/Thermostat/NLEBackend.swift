@@ -83,6 +83,11 @@ nonisolated struct NLEBackend: ThermostatBackend {
         try await command(serial: thermostat.id, name: "set_mode", value: wire)
     }
 
+    /// Home/Away for a thermostat. Best effort: the server decides what away means for it.
+    func setAway(serial: String, away: Bool) async throws {
+        try await command(serial: serial, name: "set_away", value: away)
+    }
+
     /// Used by setup to prove the address (and key) work before saving them.
     func health() async throws {
         var request = try makeRequest(path: "/health")

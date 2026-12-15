@@ -83,6 +83,8 @@ enum NestTheme {
         startPoint: .top,
         endPoint: .bottom
     )
+    /// The orange bar on the Support screen.
+    static let supportBar = Color(hex: 0xF9691B)
     /// The solid blue of the Add product bar.
     static let addBar = Color(hex: 0x1967E5)
     /// The cyan of the spinning arc on the launch screen.

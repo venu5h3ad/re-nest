@@ -117,6 +117,13 @@ final class ThermostatStore {
         rebuild()
     }
 
+    /// Tells every NoLongerEvil thermostat that you are away (or back). Best effort.
+    func setAway(_ away: Bool) {
+        guard let nle else { return }
+        let serials = thermostats.filter { $0.source == .noLongerEvil }.map(\.id)
+        Task { for serial in serials { try? await nle.setAway(serial: serial, away: away) } }
+    }
+
     func setDemo(_ enabled: Bool) {
         demoEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: Key.demo)

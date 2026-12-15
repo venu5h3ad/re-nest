@@ -25,6 +25,11 @@ struct HomeView: View {
     @State private var path: [Route] = []
     @State private var showAddProduct = false
     @State private var showLocation = false
+    @State private var showPicker = false
+    @State private var showSupport = false
+    @State private var showAddHome = false
+    @State private var heroMessage: String?
+    @AppStorage("presence") private var presence = "home"
     @AppStorage("homeName") private var homeName = ""
     @Environment(WeatherStore.self) private var weather
     @AppStorage("setupComplete") private var setupComplete = false
@@ -77,6 +82,8 @@ struct HomeView: View {
                 SetupFlowView(startAtProducts: true) { showAddProduct = false }
             }
             .sheet(isPresented: $showLocation) { HomeLocationView() }
+            .fullScreenCover(isPresented: $showSupport) { SupportView { showSupport = false } }
+            .fullScreenCover(isPresented: $showAddHome) { AddHomeView { showAddHome = false } }
         }
         .task { await store.run() }
         .task { await weather.run() }
@@ -104,13 +111,13 @@ struct HomeView: View {
             Spacer()
 
             Button {
-                path.append(.menu)
+                if showDrawer { showAddHome = true } else { path.append(.menu) }
             } label: {
-                Image(systemName: "gearshape")
+                Image(systemName: showDrawer ? "plus" : "gearshape")
                     .font(.system(size: 21))
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Settings")
+            .accessibilityLabel(showDrawer ? "Add home" : "Settings")
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 8)
@@ -138,11 +145,19 @@ struct HomeView: View {
                 } label: {
                     drawerCircle("bubble.fill", "Messages", top: 0x37BDFB, bottom: 0x1BA2F9)
                 }
-                Link(destination: URL(string: "https://github.com/venu5h3ad/re-nest/issues")!) {
+                Button {
+                    showSupport = true
+                } label: {
                     drawerCircle("info", "Support", top: 0xFFA747, bottom: 0xFF8627)
                 }
             }
             .buttonStyle(.plain)
+
+            Text("Looking for a home from the Google Home app? Tap the + icon.")
+                .font(.nest(15))
+                .foregroundStyle(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
         }
         .padding(.top, 8)
         .padding(.bottom, 20)
@@ -168,16 +183,17 @@ struct HomeView: View {
     /// home's name and its weather flip back and forth.
     private var secureHero: some View {
         let configured = secure.isConfigured
+        let away = configured ? secure.visual == .away : presence == "away"
         let ring: Color = configured ? secure.visual.ringColor : .white.opacity(0.35)
-        let symbol = configured ? secure.visual.heroSymbol : "house.fill"
-        let word = configured ? secure.visual.word : "Home"
+        let symbol = configured ? secure.visual.heroSymbol : (away ? "figure.walk.departure" : "house.fill")
+        let word = configured ? secure.visual.word : (away ? "Away" : "Home")
 
         return VStack(spacing: 8) {
             Button {
-                if configured { path.append(.secure) } else { path.append(.menu) }
+                showPicker = true
             } label: {
                 VStack(spacing: 8) {
-                    HeroCircle(symbol: symbol, ring: ring)
+                    HeroCircle(symbol: symbol, ring: ring, away: away)
 
                     Text(word)
                         .font(.nest(54))
@@ -185,7 +201,24 @@ struct HomeView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint(configured ? "Opens Nest Secure" : "Opens the home menu")
+            .accessibilityHint("Choose Home or Away")
+            .confirmationDialog("Set your home to", isPresented: $showPicker, titleVisibility: .visible) {
+                Button("Home") { choosePresence(.home) }
+                Button("Away") { choosePresence(.away) }
+                if configured {
+                    Button("Open Nest Secure") { path.append(.secure) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(configured
+                     ? "This also arms your Nest Secure. To turn it off, open Nest Secure."
+                     : "Away tells your thermostats you're out, if they support it.")
+            }
+            .alert("Couldn't change that", isPresented: Binding(get: { heroMessage != nil }, set: { if !$0 { heroMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(heroMessage ?? "")
+            }
 
             Button {
                 showLocation = true
@@ -206,6 +239,16 @@ struct HomeView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
+        }
+    }
+
+    private enum Presence { case home, away }
+
+    private func choosePresence(_ choice: Presence) {
+        presence = choice == .away ? "away" : "home"
+        store.setAway(choice == .away)
+        if secure.isConfigured {
+            Task { heroMessage = await secure.arm(choice == .away ? .away : .home) }
         }
     }
 
@@ -358,12 +401,21 @@ private struct HeroCircle: View {
     let symbol: String
     /// Tint for the outer ring. Plain translucent black when there's nothing to report.
     let ring: Color
+    /// Away shows the thin cyan arc the old app drew around the circle.
+    var away = false
 
     var body: some View {
         ZStack {
             Circle().fill(.black.opacity(0.07))
             Circle().strokeBorder(ring == .white.opacity(0.35) ? Color.black.opacity(0.16) : ring, lineWidth: 3)
             Circle().fill(.black.opacity(0.11)).padding(8)
+            if away {
+                Circle()
+                    .trim(from: 0, to: 0.78)
+                    .stroke(NestTheme.spinner, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-60))
+                    .padding(1.5)
+            }
             Image(systemName: symbol)
                 .font(.system(size: 60))
                 .foregroundStyle(.white)
