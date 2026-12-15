@@ -26,7 +26,7 @@ struct RoomCard<Trailing: View, Content: View>: View {
         VStack(spacing: 0) {
             HStack {
                 Text(title)
-                    .font(.nest(21))
+                    .font(.nest(22))
                     .lineLimit(1)
                 Spacer(minLength: 12)
                 trailing
@@ -34,14 +34,14 @@ struct RoomCard<Trailing: View, Content: View>: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
-            .frame(height: 56)
-            .background(.white.opacity(0.2))
+            .frame(height: 58)
+            .background(.white.opacity(0.22))
 
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.1))
+                .background(.white.opacity(0.14))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .clipShape(RoundedRectangle(cornerRadius: 2))
         .accessibilityElement(children: .contain)
     }
 }
@@ -95,25 +95,36 @@ struct ThermostatCard: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 8) {
                     ZStack {
-                        Circle().fill(thermostat.isOnline ? thermostat.color : NestTheme.idle.opacity(0.7))
-                        Text(label)
-                            .font(.nest(thermostat.mode == .off || !thermostat.isOnline ? 24 : 44, .light))
-                            .foregroundStyle(.white)
+                        Circle().fill(colored ? thermostat.color : Color(hex: 0x30363B).opacity(0.88))
+                        if colored {
+                            Text(label)
+                                .font(.nest(46))
+                                .foregroundStyle(.white)
+                        } else if thermostat.isOnline && thermostat.mode != .off {
+                            // Resting: the old app shows waves, not a number.
+                            Image(systemName: "water.waves")
+                                .font(.system(size: 42, weight: .light))
+                                .foregroundStyle(.white.opacity(0.9))
+                        } else {
+                            Text(thermostat.isOnline ? "Off" : "—")
+                                .font(.nest(24))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
                     }
                     .frame(width: 112, height: 112)
-                    .overlay(alignment: .bottomTrailing) {
+                    .overlay(alignment: .bottom) {
                         if thermostat.isEco {
                             Image("eco-leaf-green")
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 22, height: 22)
-                                .offset(x: -14, y: -8)
+                                .offset(y: -12)
                         }
                     }
                     .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
 
                     Text("Thermostat")
-                        .font(.nest(17))
+                        .font(.nest(18))
                         .foregroundStyle(.white)
                 }
                 Text(status)
@@ -125,6 +136,10 @@ struct ThermostatCard: View {
             .padding(12)
         }
         .accessibilityLabel("\(thermostat.name), \(thermostat.summary)")
+    }
+
+    private var colored: Bool {
+        thermostat.isOnline && (thermostat.activity == .heating || thermostat.activity == .cooling)
     }
 
     private var status: String {

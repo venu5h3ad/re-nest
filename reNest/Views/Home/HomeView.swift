@@ -272,7 +272,7 @@ struct HomeView: View {
     private var protects: [ProtectDevice] { store.debugHouse ? store.protects : protect.devices }
 
     private var productTabs: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             if secure.isConfigured {
                 SecureCard()
             }
@@ -306,7 +306,7 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .padding(.top, 14)
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 12)
     }
 }
 
