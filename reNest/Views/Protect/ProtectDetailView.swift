@@ -13,9 +13,11 @@ struct ProtectDetailView: View {
     let id: String
 
     @Environment(ThermostatStore.self) private var store
+    @Environment(NestProtectStore.self) private var protect
     @State private var testing = false
 
-    private var device: ProtectDevice? { store.protects.first { $0.id == id } }
+    private var demo: Bool { store.debugHouse }
+    private var device: ProtectDevice? { (demo ? store.protects : protect.devices).first { $0.id == id } }
 
     var body: some View {
         ZStack {
@@ -36,7 +38,7 @@ struct ProtectDetailView: View {
                         }
                         .foregroundStyle(.white)
 
-                        if device.alarm != nil { alarmButtons(device) }
+                        if demo, device.alarm != nil { alarmButtons(device) }
 
                         VStack(spacing: 0) {
                             row("Smoke", device.alarm == .smoke ? "Detected" : "Clear", warn: device.alarm == .smoke)
@@ -49,7 +51,7 @@ struct ProtectDetailView: View {
                         .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.07)))
                         .padding(.horizontal, 20)
 
-                        Button {
+                        if demo { Button {
                             runCheck()
                         } label: {
                             HStack {
@@ -62,9 +64,9 @@ struct ProtectDetailView: View {
                             .background(Capsule().fill(Color(hex: 0x1A73E8)))
                         }
                         .padding(.horizontal, 20)
-                        .disabled(testing || device.alarm != nil)
+                        .disabled(testing || device.alarm != nil) }
 
-                        if device.alarm == nil {
+                        if demo, device.alarm == nil {
                             HStack(spacing: 12) {
                                 simButton("Simulate smoke") { store.updateProtect(id) { $0.alarm = .smoke; $0.hushed = false } }
                                 simButton("Simulate CO") { store.updateProtect(id) { $0.alarm = .co; $0.hushed = false } }
@@ -72,7 +74,9 @@ struct ProtectDetailView: View {
                             .padding(.horizontal, 20)
                         }
 
-                        Text("This is a pretend Protect. Nothing here is a real alarm.")
+                        Text(demo ? "This is a pretend Protect. Nothing here is a real alarm." : "Read from your Nest account every 30 seconds. reNest can't hush or test this alarm, and it isn't a replacement for the Nest app's alerts.")
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
                             .font(.nest(12)).foregroundStyle(.white.opacity(0.45))
                     }
                     .padding(.bottom, 40)
@@ -89,7 +93,7 @@ struct ProtectDetailView: View {
         if testing { return "Testing smoke, CO and the sounder…" }
         if device.alarm != nil, !device.hushed { return "Move to fresh air and leave if you smell gas" }
         if device.hushed { return "Quiet for now. It will sound again if the air doesn't clear" }
-        return "Demo Nest Protect"
+        return demo ? "Demo Nest Protect" : "Nest Protect"
     }
 
     private func ring(_ device: ProtectDevice) -> some View {

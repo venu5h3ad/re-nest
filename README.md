@@ -17,6 +17,16 @@ Google's cloud. You add the products you have; each one connects through a serve
 
 
 
+## Nest Protect (read-only)
+
+Add product > **Nest Protect** reads your smoke / CO alarms from your Nest account, the way the Home
+Assistant Nest Protect integration does. You paste three things from a signed-in browser: the Google
+`issue_token` address, the cookie and the API key (see https://github.com/iMicknl/ha-nest-protect for how
+to get them). It uses Nest's own web service, which isn't an official API and could stop working. It can
+show status, batteries and alarms and checks every 30 seconds while the app is open, but it can't hush or
+test an alarm, and it is not a replacement for the Nest / Google Home app's alerts. The cookie works like a
+sign-in, so it is stored only in the iPhone Keychain, sent only to Google and Nest, and removable in Settings.
+
 ## Demo home
 
 Settings > Demo > **Demo home** fills the app with pretend Nest products: six thermostats (heating, cooling,

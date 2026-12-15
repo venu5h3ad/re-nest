@@ -24,7 +24,7 @@ private enum Links {
 
 struct SetupFlowView: View {
     private enum Product {
-        case noLongerEvil, homebridge, nestCloud, secure
+        case noLongerEvil, homebridge, nestCloud, secure, protect
 
         var title: String {
             switch self {
@@ -32,6 +32,7 @@ struct SetupFlowView: View {
             case .noLongerEvil: "Nest Learning Thermostat"
             case .homebridge: "Homebridge thermostats"
             case .secure: "Nest Secure"
+            case .protect: "Nest Protect"
             }
         }
 
@@ -40,13 +41,14 @@ struct SetupFlowView: View {
             case .noLongerEvil: Links.noLongerEvil
             case .homebridge, .nestCloud: Links.homebridge
             case .secure: Links.secure
+            case .protect: URL(string: "https://github.com/iMicknl/ha-nest-protect")!
             }
         }
     }
 
     private enum Step: Equatable {
         case welcome, products
-        case nleForm, homebridgeForm, nestCloudForm, secureHelp, secureForm
+        case nleForm, homebridgeForm, nestCloudForm, secureHelp, secureForm, protectForm
         case testing
         case success(String)
         case failure(String)
@@ -58,6 +60,7 @@ struct SetupFlowView: View {
 
     @Environment(SecureStore.self) private var secure
     @Environment(ThermostatStore.self) private var store
+    @Environment(NestProtectStore.self) private var protect
 
     @State private var step: Step
     @State private var product: Product?
@@ -70,6 +73,9 @@ struct SetupFlowView: View {
     @State private var cloudToken = ""
     @State private var cloudDevice = ""
     @State private var secureAddress = ""
+    @State private var protectIssue = ""
+    @State private var protectCookie = ""
+    @State private var protectKey = ""
     @State private var secureToken = ""
     @State private var homeName = "Home"
     @State private var pasteNote: String?
@@ -166,7 +172,7 @@ struct SetupFlowView: View {
 
     private func goBack() {
         switch step {
-        case .nleForm, .homebridgeForm, .nestCloudForm, .secureHelp: step = .products
+        case .nleForm, .homebridgeForm, .nestCloudForm, .secureHelp, .protectForm: step = .products
         case .secureForm: step = .secureHelp
         case .failure:
             switch product {
@@ -174,6 +180,7 @@ struct SetupFlowView: View {
             case .homebridge: step = .homebridgeForm
             case .nestCloud: step = .nestCloudForm
             case .secure: step = .secureForm
+            case .protect: step = .protectForm
             case nil: step = .products
             }
         default: break
@@ -192,6 +199,7 @@ struct SetupFlowView: View {
         case .nestCloudForm: nestCloudForm
         case .secureHelp: secureHelp
         case .secureForm: secureForm
+        case .protectForm: protectForm
         case .testing: testing
         case .success(let message): success(message)
         case .failure(let message): failure(message)
@@ -277,6 +285,11 @@ struct SetupFlowView: View {
                 productRow("product-camera", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
                     product = .nestCloud
                     step = .nestCloudForm
+                }
+                Divider()
+                productRow("protect-puck-ok", "Nest Protect", "Smoke and CO alarms, read from your Nest account") {
+                    product = .protect
+                    step = .protectForm
                 }
                 Divider()
                 productRow("product-secure", "Nest Secure", "Guard, Detect and Tag, through your own server") {
@@ -449,6 +462,49 @@ struct SetupFlowView: View {
         }
     }
 
+    // MARK: Nest Protect
+
+    private var protectForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title("Nest Protect")
+            paragraph("reNest can read your Protects (smoke and CO status, batteries) from your Nest account, the way the Home Assistant Nest Protect integration does. It uses Nest's own web service, which isn't an official API and could stop working. It's read-only, so it can't hush or test an alarm, and it doesn't replace the Nest or Google Home app's alerts.")
+
+            numbered(1, "On a computer, install the \"Nest Auth Helper\" browser extension, or open Chrome's developer tools on home.nest.com.")
+            numbered(2, "Sign in to your Google account. Copy the issue_token address (it starts with https://accounts.google.com), the cookie, and the API key.")
+            numbered(3, "Paste them below.")
+
+            Link("Where to find them", destination: URL(string: "https://github.com/iMicknl/ha-nest-protect")!)
+                .font(.nest(15))
+                .foregroundStyle(NestTheme.blue)
+
+            paragraph("The cookie works like being signed in to your Google account in that browser. reNest keeps all three in the iPhone Keychain and sends them only to Google and Nest. You can delete them any time in Settings.")
+
+            field("issue_token", "https://accounts.google.com/o/oauth2/iframerpc?…", text: $protectIssue, url: true)
+            field("Cookie", "Paste the cookie", text: $protectCookie, secure: true)
+            field("API key", "AIza…", text: $protectKey, secure: true)
+
+            Button("Connect") { connectProtect() }
+                .buttonStyle(NestButtonStyle())
+                .disabled(protectIssue.isEmpty || protectCookie.isEmpty || protectKey.isEmpty)
+        }
+    }
+
+    private func connectProtect() {
+        product = .protect
+        step = .testing
+        Task {
+            if let error = await protect.connect(issueToken: protectIssue, cookie: protectCookie, apiKey: protectKey) {
+                step = .failure(error)
+            } else {
+                protectIssue = ""; protectCookie = ""; protectKey = ""
+                let count = protect.devices.count
+                step = .success(count > 0
+                    ? "Found \(count == 1 ? "1 Protect" : "\(count) Protects") on your Nest account. They're on your home screen."
+                    : "Signed in, but this Nest account shows no Protects.")
+            }
+        }
+    }
+
     // MARK: Nest Secure
 
     private func numbered(_ number: Int, _ text: String) -> some View {
@@ -561,10 +617,10 @@ struct SetupFlowView: View {
     private var testing: some View {
         VStack(alignment: .leading, spacing: 20) {
             title("Connecting…")
-            if product == .nestCloud {
+            if product == .nestCloud || product == .protect {
                 HStack(spacing: 12) {
                     ProgressView()
-                    paragraph("Signing in to Google Home and looking for cameras…")
+                    paragraph(product == .protect ? "Signing in to your Nest account and looking for Protects…" : "Signing in to Google Home and looking for cameras…")
                 }
             } else if product == .secure {
                 StatusRow(title: "Server reachable", phase: secureTester.reachable)

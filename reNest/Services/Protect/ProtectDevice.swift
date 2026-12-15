@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-struct ProtectDevice: Identifiable, Equatable {
+nonisolated struct ProtectDevice: Identifiable, Equatable, Sendable {
     enum Level { case ok, headsUp, emergency }
     enum Alarm { case smoke, co }
 
@@ -19,11 +19,12 @@ struct ProtectDevice: Identifiable, Equatable {
     var batteryLow = false
     var wifiOnline = true
     var alarm: Alarm?
+    var preAlarm = false       // the early "heads-up" warning before a full alarm
     var hushed = false
     var lastChecked: Date?
 
     var level: Level {
-        if alarm != nil { return .emergency }
+        if alarm != nil { return preAlarm ? .headsUp : .emergency }
         if !wifiOnline || batteryLow { return .headsUp }
         return .ok
     }
@@ -31,6 +32,7 @@ struct ProtectDevice: Identifiable, Equatable {
     var statusText: String {
         if let alarm {
             if hushed { return "Hushed" }
+            if preAlarm { return alarm == .smoke ? "Heads-up: smoke" : "Heads-up: carbon monoxide" }
             return alarm == .smoke ? "Smoke detected" : "Carbon monoxide detected"
         }
         if !wifiOnline { return "Offline" }

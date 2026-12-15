@@ -33,6 +33,7 @@ struct HomeView: View {
     @AppStorage("presence") private var presence = "home"
     @AppStorage("homeName") private var homeName = ""
     @Environment(WeatherStore.self) private var weather
+    @Environment(NestProtectStore.self) private var protect
     @AppStorage("setupComplete") private var setupComplete = false
 
     var body: some View {
@@ -103,6 +104,7 @@ struct HomeView: View {
         .animation(.easeInOut(duration: 0.3), value: showPicker)
         .task { await store.run() }
         .task { await weather.run() }
+        .task { await protect.run() }
     }
 
     // MARK: Pieces
@@ -267,7 +269,7 @@ struct HomeView: View {
 
     // MARK: Products, one page like the old app
 
-    private var protects: [ProtectDevice] { store.protects }
+    private var protects: [ProtectDevice] { store.debugHouse ? store.protects : protect.devices }
 
     private var productTabs: some View {
         VStack(spacing: 14) {
