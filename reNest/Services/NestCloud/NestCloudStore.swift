@@ -23,7 +23,12 @@ final class NestCloudStore {
     }
 
     private(set) var status: Status = .off
-    private(set) var cameras: [NestCamera] = []
+    private var realCameras: [NestCamera] = []
+    private var debug = false
+    /// The cameras to show: your real ones, or a house of pretend ones in test mode.
+    var cameras: [NestCamera] {
+        debug ? Self.debugCameras : realCameras
+    }
     @ObservationIgnored private(set) var foyer: FoyerClient?
 
     private enum Key {
@@ -31,7 +36,16 @@ final class NestCloudStore {
         static let device = "nestcloud.deviceid"
     }
 
-    var isEnabled: Bool { status != .off }
+    var isEnabled: Bool { status != .off || debug }
+
+    func setDebug(_ on: Bool) { debug = on }
+
+    static let debugCameras: [NestCamera] = [
+        NestCamera(id: "debug-cam-1", name: "Front Door", streamingID: "debug"),
+        NestCamera(id: "debug-cam-2", name: "Living Room", streamingID: "debug"),
+        NestCamera(id: "debug-cam-3", name: "Backyard", streamingID: "debug"),
+        NestCamera(id: "debug-cam-4", name: "Garage", streamingID: "debug"),
+    ]
 
     init() {
         if let token = KeychainStore.load(Key.refresh), !token.isEmpty {
@@ -59,7 +73,7 @@ final class NestCloudStore {
             KeychainStore.save(token, for: Key.refresh)
             KeychainStore.save(device, for: Key.device)
             foyer = client
-            cameras = found
+            realCameras = found
             status = .ready
             return nil
         } catch {
@@ -72,7 +86,7 @@ final class NestCloudStore {
     func refresh() async {
         guard let foyer else { return }
         do {
-            cameras = try await foyer.cameras()
+            realCameras = try await foyer.cameras()
             status = .ready
         } catch {
             status = .failed(error.localizedDescription)
@@ -83,7 +97,7 @@ final class NestCloudStore {
         KeychainStore.delete(Key.refresh)
         KeychainStore.delete(Key.device)
         foyer = nil
-        cameras = []
+        realCameras = []
         status = .off
     }
 

@@ -39,6 +39,8 @@ nonisolated struct NLEBackend: ThermostatBackend {
         var mode: String?
         var temperature_scale: String?
         var hvac: HVAC?
+        var away: Bool?
+        var fan_timer_active: Bool?
 
         struct HVAC: Decodable {
             var heater: Bool?
@@ -81,6 +83,14 @@ nonisolated struct NLEBackend: ThermostatBackend {
         case .off: wire = "off"
         }
         try await command(serial: thermostat.id, name: "set_mode", value: wire)
+    }
+
+    func setEco(_ thermostat: Thermostat, to eco: Bool) async throws {
+        try await command(serial: thermostat.id, name: "set_away", value: eco)
+    }
+
+    func setFan(_ thermostat: Thermostat, on: Bool) async throws {
+        try await command(serial: thermostat.id, name: "set_fan", value: on ? "on" : "auto")
     }
 
     /// Home/Away for a thermostat. Best effort: the server decides what away means for it.
@@ -162,6 +172,8 @@ nonisolated struct NLEBackend: ThermostatBackend {
         thermostat.isHeating = heating
         thermostat.isCooling = cooling
         thermostat.isOnline = device.is_available ?? device.is_online ?? true
+        thermostat.isEco = device.away ?? false
+        thermostat.fanOn = device.fan_timer_active ?? false
         return thermostat
     }
 }

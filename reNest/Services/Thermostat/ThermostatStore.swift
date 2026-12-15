@@ -22,12 +22,16 @@ final class ThermostatStore {
     private(set) var nleAddress: String?
     private(set) var homebridgeAddress: String?
     private(set) var demoEnabled: Bool
+    /// Test mode: a whole house of simulated Nest products, so every screen has something real-looking.
+    private(set) var debugHouse: Bool
     /// Cameras found directly through your Google Home / Nest account.
     let nestCloud = NestCloudStore()
 
     @ObservationIgnored private var nle: NLEBackend?
     @ObservationIgnored private var homebridge: HomebridgeBackend?
-    @ObservationIgnored private var demo: Thermostat?
+    @ObservationIgnored private var demos: [Thermostat] = []
+    @ObservationIgnored private var historyLog: [String: [HistorySample]] = [:]
+    @ObservationIgnored private var lastSample: [String: Date] = [:]
     @ObservationIgnored private var live: [Thermostat] = []
     /// Values the person just set, held for a while so a slow device doesn't flick them back.
     @ObservationIgnored private var pending: [String: Pending] = [:]
@@ -36,6 +40,8 @@ final class ThermostatStore {
     private struct Pending {
         var target: Int?
         var mode: Thermostat.Mode?
+        var eco: Bool?
+        var fan: Bool?
         var until: Date
     }
 
@@ -44,6 +50,7 @@ final class ThermostatStore {
         static let hbURL = "thermostat.homebridge.url"
         static let hbUser = "thermostat.homebridge.user"
         static let demo = "thermostat.demo"
+        static let debug = "debug.fullHouse"
         static let nleKey = "nle.apikey"
         static let hbPassword = "homebridge.password"
     }
@@ -53,6 +60,7 @@ final class ThermostatStore {
     init() {
         let defaults = UserDefaults.standard
         demoEnabled = defaults.object(forKey: Key.demo) as? Bool ?? true
+        debugHouse = defaults.bool(forKey: Key.debug)
 
         if let url = defaults.string(forKey: Key.nleURL), !url.isEmpty {
             nle = NLEBackend(baseURL: url, apiKey: KeychainStore.load(Key.nleKey))
@@ -67,6 +75,7 @@ final class ThermostatStore {
             homebridgeAddress = url
         }
         if hasLiveSource { demoEnabled = false }
+        nestCloud.setDebug(debugHouse)
         applyDemoSetting()
     }
 
@@ -131,18 +140,34 @@ final class ThermostatStore {
         rebuild()
     }
 
+    func setDebugHouse(_ enabled: Bool) {
+        debugHouse = enabled
+        UserDefaults.standard.set(enabled, forKey: Key.debug)
+        demos = []
+        historyLog = [:]
+        nestCloud.setDebug(enabled)
+        applyDemoSetting()
+    }
+
     private func applyDemoSetting() {
-        if demoEnabled, demo == nil {
-            var thermostat = Thermostat(
-                id: "demo", name: "Demo", source: .demo, scale: .fahrenheit,
-                mode: .heat, ambient: 69, target: 72
-            )
-            thermostat.humidity = 38
-            thermostat.outdoor = 62
-            Self.updateDemoActivity(&thermostat)
-            demo = thermostat
-        } else if !demoEnabled {
-            demo = nil
+        if debugHouse {
+            if demos.first?.id.hasPrefix("debug-") != true {
+                demos = Self.debugHouseThermostats()
+                for item in demos { historyLog[item.id] = Self.syntheticHistory(for: item) }
+            }
+        } else if demoEnabled {
+            if demos.first?.id != "demo" {
+                var thermostat = Thermostat(
+                    id: "demo", name: "Demo", source: .demo, scale: .fahrenheit,
+                    mode: .heat, ambient: 69, target: 72
+                )
+                thermostat.humidity = 38
+                thermostat.outdoor = 62
+                Self.updateDemoActivity(&thermostat)
+                demos = [thermostat]
+            }
+        } else {
+            demos = []
         }
         rebuild()
     }
@@ -195,15 +220,18 @@ final class ThermostatStore {
         pending = pending.filter { $0.value.until > now }
 
         var merged: [Thermostat] = []
-        if let demo { merged.append(demo) }
+        merged += demos
         for var item in live {
             if let hold = pending[item.id] {
                 if let target = hold.target { item.target = target }
                 if let mode = hold.mode { item.mode = mode }
+                if let eco = hold.eco { item.isEco = eco }
+                if let fan = hold.fan { item.fanOn = fan }
             }
             merged.append(item)
         }
         thermostats = merged
+        record(merged)
     }
 
     // MARK: Changing things
@@ -216,7 +244,7 @@ final class ThermostatStore {
 
         if item.source == .demo {
             Self.updateDemoActivity(&item)
-            demo = item
+            replaceDemo(item)
             rebuild()
             return
         }
@@ -237,7 +265,7 @@ final class ThermostatStore {
 
         if item.source == .demo {
             Self.updateDemoActivity(&item)
-            demo = item
+            replaceDemo(item)
             rebuild()
             return
         }
@@ -249,6 +277,60 @@ final class ThermostatStore {
         send(id: id, delay: .milliseconds(100)) { backend, thermostat in
             try await backend.setMode(thermostat, to: mode)
         }
+    }
+
+    func setEco(id: String, to on: Bool) {
+        guard var item = thermostat(id: id), item.isEco != on else { return }
+        item.isEco = on
+        if item.source == .demo { replaceDemo(item); rebuild(); return }
+        var hold = pending[id] ?? Pending(until: Date())
+        hold.eco = on
+        hold.until = Date().addingTimeInterval(25)
+        pending[id] = hold
+        replaceLive(item)
+        rebuild()
+        send(id: id, delay: .milliseconds(100)) { backend, thermostat in
+            try await backend.setEco(thermostat, to: on)
+        }
+    }
+
+    func setFan(id: String, on: Bool) {
+        guard var item = thermostat(id: id), item.fanOn != on else { return }
+        item.fanOn = on
+        if item.source == .demo { replaceDemo(item); rebuild(); return }
+        var hold = pending[id] ?? Pending(until: Date())
+        hold.fan = on
+        hold.until = Date().addingTimeInterval(25)
+        pending[id] = hold
+        replaceLive(item)
+        rebuild()
+        send(id: id, delay: .milliseconds(100)) { backend, thermostat in
+            try await backend.setFan(thermostat, on: on)
+        }
+    }
+
+    // MARK: History
+
+    func history(for id: String) -> [HistorySample] {
+        historyLog[id] ?? []
+    }
+
+    /// Keeps a reading per thermostat every half minute, for the last 24 hours. Only while the app is open.
+    private func record(_ items: [Thermostat]) {
+        let now = Date()
+        for item in items where item.isOnline {
+            if let last = lastSample[item.id], now.timeIntervalSince(last) < 30 { continue }
+            lastSample[item.id] = now
+            var samples = historyLog[item.id] ?? []
+            samples.append(HistorySample(date: now, ambient: item.ambient, target: item.target, heating: item.isHeating, cooling: item.isCooling))
+            let cutoff = now.addingTimeInterval(-24 * 3600)
+            samples.removeAll { $0.date < cutoff }
+            historyLog[item.id] = samples
+        }
+    }
+
+    private func replaceDemo(_ item: Thermostat) {
+        if let index = demos.firstIndex(where: { $0.id == item.id }) { demos[index] = item }
     }
 
     private func replaceLive(_ item: Thermostat) {
@@ -287,22 +369,79 @@ final class ThermostatStore {
     // MARK: Demo
 
     private func tickDemo() {
-        guard var item = demo else { return }
-        switch item.activity {
-        case .heating: item.ambient += 1
-        case .cooling: item.ambient -= 1
-        case .idle, .off:
-            let outdoor = item.outdoor ?? 62
-            if item.ambient > outdoor { item.ambient -= 1 } else if item.ambient < outdoor { item.ambient += 1 }
+        guard !demos.isEmpty else { return }
+        for index in demos.indices {
+            var item = demos[index]
+            guard item.isOnline else { continue }
+            switch item.activity {
+            case .heating: item.ambient += 1
+            case .cooling: item.ambient -= 1
+            case .idle, .off:
+                let outdoor = item.outdoor ?? 62
+                if item.ambient > outdoor { item.ambient -= 1 } else if item.ambient < outdoor { item.ambient += 1 }
+            }
+            Self.updateDemoActivity(&item)
+            demos[index] = item
         }
-        Self.updateDemoActivity(&item)
-        demo = item
         rebuild()
     }
 
     private static func updateDemoActivity(_ item: inout Thermostat) {
-        item.isHeating = item.mode == .heat && item.ambient < item.target
-        item.isCooling = item.mode == .cool && item.ambient > item.target
+        switch item.mode {
+        case .heat:
+            item.isHeating = item.ambient < item.target
+            item.isCooling = false
+        case .cool:
+            item.isCooling = item.ambient > item.target
+            item.isHeating = false
+        case .range:
+            item.isHeating = item.ambient < (item.low ?? item.target)
+            item.isCooling = item.ambient > (item.high ?? item.target)
+        case .off:
+            item.isHeating = false
+            item.isCooling = false
+        }
+    }
+
+    // MARK: Debug house
+
+    private static func debugHouseThermostats() -> [Thermostat] {
+        func make(_ n: Int, _ name: String, _ mode: Thermostat.Mode, ambient: Int, target: Int,
+                  low: Int? = nil, high: Int? = nil, humidity: Int, eco: Bool = false,
+                  fan: Bool = false, online: Bool = true) -> Thermostat {
+            var item = Thermostat(id: "debug-\(n)", name: name, source: .demo, scale: .fahrenheit,
+                                  mode: mode, ambient: ambient, target: target)
+            item.low = low
+            item.high = high
+            item.humidity = humidity
+            item.outdoor = 41
+            item.isEco = eco
+            item.fanOn = fan
+            item.isOnline = online
+            updateDemoActivity(&item)
+            return item
+        }
+        return [
+            make(1, "Living Room", .heat, ambient: 66, target: 72, humidity: 36),
+            make(2, "Upstairs", .cool, ambient: 79, target: 74, humidity: 52, fan: true),
+            make(3, "Bedroom", .range, ambient: 70, target: 70, low: 68, high: 75, humidity: 41),
+            make(4, "Nursery", .heat, ambient: 70, target: 70, humidity: 44, eco: true),
+            make(5, "Garage", .off, ambient: 52, target: 60, humidity: 58),
+            make(6, "Basement", .heat, ambient: 61, target: 65, humidity: 47, online: false),
+        ]
+    }
+
+    /// A believable day of readings so History has a curve to draw straight away.
+    private static func syntheticHistory(for item: Thermostat) -> [HistorySample] {
+        let now = Date()
+        return (0..<96).map { step in
+            let date = now.addingTimeInterval(-Double(95 - step) * 900)
+            let wave = sin(Double(step) / 96 * 2 * .pi * 2) * 3
+            let ambient = item.target - 2 + Int(wave.rounded())
+            return HistorySample(date: date, ambient: ambient, target: item.target,
+                                 heating: item.mode == .heat && ambient < item.target,
+                                 cooling: item.mode == .cool && ambient > item.target)
+        }
     }
 }
 

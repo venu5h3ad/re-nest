@@ -63,6 +63,9 @@ nonisolated struct Thermostat: Identifiable, Equatable, Sendable {
     var isHeating = false
     var isCooling = false
     var isOnline = true
+    /// Eco (the old app's "away" for a thermostat) and the fan running on its own.
+    var isEco = false
+    var fanOn = false
 
     var activity: Activity {
         if mode == .off { return .off }
@@ -105,6 +108,28 @@ nonisolated protocol ThermostatBackend: Sendable {
     func thermostats() async throws -> [Thermostat]
     func setTarget(_ thermostat: Thermostat, to value: Int) async throws
     func setMode(_ thermostat: Thermostat, to mode: Thermostat.Mode) async throws
+    func setEco(_ thermostat: Thermostat, to eco: Bool) async throws
+    func setFan(_ thermostat: Thermostat, on: Bool) async throws
+}
+
+extension ThermostatBackend {
+    func setEco(_ thermostat: Thermostat, to eco: Bool) async throws {
+        throw ConnectorError.unexpected("This source can't change Eco.")
+    }
+
+    func setFan(_ thermostat: Thermostat, on: Bool) async throws {
+        throw ConnectorError.unexpected("This source can't control the fan.")
+    }
+}
+
+/// One reading of a thermostat, kept so the History screen has something to draw.
+struct HistorySample: Identifiable {
+    let id = UUID()
+    let date: Date
+    let ambient: Int
+    let target: Int
+    let heating: Bool
+    let cooling: Bool
 }
 
 nonisolated enum ConnectorError: LocalizedError {

@@ -6,7 +6,7 @@
 //  while heating, blue while cooling, dark gray otherwise), the dial, a couple of
 //  readings, and a bar of functions along the bottom.
 //
-//  Mode is wired up. ECO, FAN, SCHEDULE and HISTORY are drawn dimmed as placeholders.
+//  MODE opens a picker, ECO and FAN toggle, SCHEDULE and HISTORY open panels.
 //
 
 import SwiftUI
@@ -16,6 +16,9 @@ struct ThermostatDetailView: View {
 
     @Environment(ThermostatStore.self) private var store
     @State private var showSettings = false
+    @State private var showModes = false
+    @State private var showSchedule = false
+    @State private var showHistory = false
 
     var body: some View {
         if let thermostat = store.thermostat(id: id) {
@@ -77,6 +80,11 @@ struct ThermostatDetailView: View {
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showModes) {
+            ModeSheet(thermostat: thermostat) { store.setMode(id: thermostat.id, to: $0) }
+        }
+        .sheet(isPresented: $showSchedule) { ScheduleSheet(thermostat: thermostat) }
+        .sheet(isPresented: $showHistory) { HistorySheet(id: thermostat.id) }
         .animation(.easeInOut(duration: 0.5), value: thermostat.activity)
     }
 
@@ -119,12 +127,29 @@ struct ThermostatDetailView: View {
 
     private func bottomBar(_ thermostat: Thermostat) -> some View {
         HStack(spacing: 0) {
-            modeMenu(thermostat)
-            placeholder("tool-eco", "ECO")
-            placeholder("tool-fan", "FAN")
-            placeholder("tool-schedule", "SCHEDULE")
-            placeholder("tool-history", "HISTORY")
+            Button { showModes = true } label: { barItem(symbol(for: thermostat.mode), "MODE") }
+                .frame(maxWidth: .infinity)
+            Button { store.setEco(id: thermostat.id, to: !thermostat.isEco) } label: {
+                barItem(thermostat.isEco ? "eco-leaf-green" : "tool-eco", "ECO")
+                    .opacity(thermostat.isEco ? 1 : 0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityValue(thermostat.isEco ? "On" : "Off")
+            Button { store.setFan(id: thermostat.id, on: !thermostat.fanOn) } label: {
+                barItem("tool-fan", "FAN")
+                    .opacity(thermostat.fanOn ? 1 : 0.7)
+                    .overlay(alignment: .topTrailing) {
+                        if thermostat.fanOn { Circle().fill(.white).frame(width: 7, height: 7).offset(x: 6, y: 2) }
+                    }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityValue(thermostat.fanOn ? "On" : "Off")
+            Button { showSchedule = true } label: { barItem("tool-schedule", "SCHEDULE") }
+                .frame(maxWidth: .infinity)
+            Button { showHistory = true } label: { barItem("tool-history", "HISTORY") }
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.plain)
         .padding(.top, 10)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
@@ -132,46 +157,24 @@ struct ThermostatDetailView: View {
         .foregroundStyle(.white)
     }
 
-    private func modeMenu(_ thermostat: Thermostat) -> some View {
-        Menu {
-            ForEach(Thermostat.Mode.allCases) { mode in
-                Button {
-                    store.setMode(id: thermostat.id, to: mode)
-                } label: {
-                    if thermostat.mode == mode {
-                        Label(mode.rawValue, systemImage: "checkmark")
-                    } else {
-                        Text(mode.rawValue)
-                    }
-                }
-            }
-        } label: {
-            barItem(symbol(for: thermostat.mode), "MODE")
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     private func symbol(for mode: Thermostat.Mode) -> String {
         switch mode {
-        case .heat: "flame.fill"
-        case .cool: "snowflake"
-        case .range: "thermometer.variable"
+        case .heat: "mode-heat"
+        case .cool: "mode-cool"
+        case .range: "mode-range"
         case .off: "power"
         }
-    }
-
-    private func placeholder(_ symbol: String, _ title: String) -> some View {
-        barItem(symbol, title)
-            .opacity(0.45)
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
     }
 
     /// A bar image from the asset catalog (names starting "tool-"), or an SF Symbol.
     @ViewBuilder
     private func barIcon(_ name: String) -> some View {
-        if name.hasPrefix("tool-") {
-            Image(name).resizable().scaledToFit().frame(width: 24, height: 24)
+        if name.hasPrefix("tool-") || name.hasPrefix("mode-") || name.hasPrefix("eco-") {
+            Image(name)
+                .resizable()
+                .renderingMode(name.hasPrefix("mode-") ? .template : .original)
+                .scaledToFit()
+                .frame(width: 24, height: 24)
         } else {
             Image(systemName: name).font(.system(size: 22))
         }

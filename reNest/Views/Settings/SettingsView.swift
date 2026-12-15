@@ -48,7 +48,7 @@ struct SettingsView: View {
                         LabeledContent("Homebridge", value: address)
                         Button("Disconnect Homebridge", role: .destructive) { pendingDisconnect = .homebridge }
                     }
-                    if store.nestCloud.isEnabled {
+                    if store.nestCloud.status != .off {
                         let cloud = store.nestCloud
                         LabeledContent("Nest account", value: {
                             switch cloud.status {
@@ -69,7 +69,7 @@ struct SettingsView: View {
                     if store.demoEnabled {
                         Toggle("Demo thermostat", isOn: Binding(get: { store.demoEnabled }, set: { store.setDemo($0) }))
                     }
-                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.nestCloud.isEnabled, secure.config == nil, !store.demoEnabled {
+                    if store.nleAddress == nil, store.homebridgeAddress == nil, !store.nestCloud.isEnabled, secure.config == nil, !store.demoEnabled, !store.debugHouse {
                         Text("Nothing added yet.").foregroundStyle(.secondary)
                     }
                     Button("Add a product") { showAddProduct = true }
@@ -83,6 +83,14 @@ struct SettingsView: View {
                     Section("Last problem") {
                         Text(problem).font(.footnote).foregroundStyle(.secondary)
                     }
+                }
+
+                Section {
+                    Toggle("Test mode: full house", isOn: Binding(get: { store.debugHouse }, set: { store.setDebugHouse($0) }))
+                } header: {
+                    Text("Testing")
+                } footer: {
+                    Text("Fills the home screen with pretend Nest products: six thermostats (heating, cooling, range, off, eco, offline) and four cameras with a simulated picture. Nothing is sent anywhere. Turn it off to go back to your real products.")
                 }
 
                 Section("About") {

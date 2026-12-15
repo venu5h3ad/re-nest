@@ -28,7 +28,14 @@ struct NestCameraView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let camera, let foyer = store.nestCloud.foyer {
+        if let camera, camera.id.hasPrefix("debug-") {
+            VStack(spacing: 0) {
+                SimulatedFeed(name: camera.name)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                Spacer()
+            }
+        } else if let camera, let foyer = store.nestCloud.foyer {
             #if canImport(WebRTC)
             LiveCameraContent(camera: camera, foyer: foyer)
             #else

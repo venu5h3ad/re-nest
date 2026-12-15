@@ -26,6 +26,7 @@ struct HomeView: View {
     @State private var showAddProduct = false
     @State private var showLocation = false
     @State private var showPicker = false
+    @State private var tab: ProductTab = .thermostats
     @State private var showSupport = false
     @State private var showAddHome = false
     @State private var heroMessage: String?
@@ -58,7 +59,7 @@ struct HomeView: View {
                     ScrollView {
                         VStack(spacing: 40) {
                             secureHero
-                            circles
+                            productTabs
                         }
                         .padding(.top, 12)
                         .padding(.bottom, 40)
@@ -261,31 +262,69 @@ struct HomeView: View {
         [displayHomeName, weather.summary ?? (weather.location == nil ? "Add home location" : "Weather unavailable")]
     }
 
-    private var circles: some View {
+    // MARK: Products, one tab per kind
+
+    private enum ProductTab: String, CaseIterable, Identifiable {
+        case thermostats = "Thermostats"
+        case cameras = "Cameras"
+        var id: String { rawValue }
+    }
+
+    private var productTabs: some View {
         let columns = [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 24, alignment: .top)]
-        return LazyVGrid(columns: columns, spacing: 28) {
-            ForEach(store.thermostats) { thermostat in
-                NavigationLink(value: Route.thermostat(thermostat.id)) {
-                    ThermostatCircle(thermostat: thermostat)
+        let thermostatCount = store.thermostats.count
+        let cameraCount = store.nestCloud.cameras.count
+
+        return VStack(spacing: 26) {
+            HStack(spacing: 0) {
+                ForEach(ProductTab.allCases) { item in
+                    let count = item == .thermostats ? thermostatCount : cameraCount
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { tab = item }
+                    } label: {
+                        Text(count > 0 ? "\(item.rawValue)  \(count)" : item.rawValue)
+                            .font(.nest(15, .medium))
+                            .foregroundStyle(tab == item ? Color(hex: 0x3F4150) : .white)
+                            .padding(.horizontal, 18)
+                            .frame(height: 34)
+                            .background(Capsule().fill(tab == item ? Color.white : .clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(.black.opacity(0.18)))
+            .onAppear {
+                if thermostatCount == 0, cameraCount > 0 { tab = .cameras }
+            }
+
+            LazyVGrid(columns: columns, spacing: 28) {
+                switch tab {
+                case .thermostats:
+                    ForEach(store.thermostats) { thermostat in
+                        NavigationLink(value: Route.thermostat(thermostat.id)) {
+                            ThermostatCircle(thermostat: thermostat)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                case .cameras:
+                    ForEach(store.nestCloud.cameras) { camera in
+                        NavigationLink(value: Route.nestCamera(camera.id)) {
+                            CameraCircle(name: camera.name, reachable: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Button {
+                    showAddProduct = true
+                } label: {
+                    AddCircle(title: tab == .thermostats ? "Add thermostat" : "Add camera")
                 }
                 .buttonStyle(.plain)
             }
-
-            ForEach(store.nestCloud.cameras) { camera in
-                NavigationLink(value: Route.nestCamera(camera.id)) {
-                    CameraCircle(name: camera.name, reachable: true)
-                }
-                .buttonStyle(.plain)
-            }
-
-            Button {
-                showAddProduct = true
-            } label: {
-                AddCircle()
-            }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 28)
         }
-        .padding(.horizontal, 28)
     }
 }
 
@@ -303,15 +342,42 @@ private struct ThermostatCircle: View {
                     .foregroundStyle(.white)
             }
             .frame(width: 108, height: 108)
+            .overlay(alignment: .topTrailing) {
+                if thermostat.isEco {
+                    Image("eco-leaf-green")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26, height: 26)
+                        .padding(5)
+                        .background(Circle().fill(.white))
+                        .offset(x: 4, y: -2)
+                }
+            }
             .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
 
-            Text(thermostat.name)
-                .font(.nest(16))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(spacing: 2) {
+                Text(thermostat.name)
+                    .font(.nest(16))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(status)
+                    .font(.nest(12))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(thermostat.name), \(thermostat.summary)")
+    }
+
+    private var status: String {
+        if !thermostat.isOnline { return "Offline" }
+        switch thermostat.activity {
+        case .heating: return "Heating · now \(thermostat.ambient)°"
+        case .cooling: return "Cooling · now \(thermostat.ambient)°"
+        case .idle: return "Now \(thermostat.ambient)°"
+        case .off: return "Off · now \(thermostat.ambient)°"
+        }
     }
 
     private var label: String {
@@ -329,11 +395,21 @@ private struct CameraCircle: View {
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
-                Circle().fill(NestTheme.homeDisc)
+                Circle().fill(Color(hex: 0x2B3036))
                 Circle().stroke(.white.opacity(reachable ? 0.35 : 0.15), lineWidth: 3)
-                Image(systemName: reachable ? "video.fill" : "video.slash.fill")
-                    .font(.system(size: 34))
+                Image("product-camera")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 62, height: 78)
+                    .opacity(reachable ? 1 : 0.4)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Color(hex: 0x1B8CE0)))
+                    .opacity(reachable ? 1 : 0)
             }
             .frame(width: 108, height: 108)
             .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
@@ -350,6 +426,7 @@ private struct CameraCircle: View {
 }
 
 private struct AddCircle: View {
+    var title = "Add a product"
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
@@ -361,7 +438,7 @@ private struct AddCircle: View {
             }
             .frame(width: 108, height: 108)
 
-            Text("Add a product")
+            Text(title)
                 .font(.nest(16))
                 .foregroundStyle(.white)
         }
