@@ -1,7 +1,7 @@
 # reNest
 
 A SwiftUI iPhone app that brings back the classic Nest look for Nest hardware that outlived
-Google's cloud. You add the products you have; each one connects through a server you run:
+Google's cloud. You add the products you have; each one connects through a server you run. WARNING: Most of this is vibe coded, if you would like to know.
 
 | Product | Connects through | Notes |
 | --- | --- | --- |
