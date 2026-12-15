@@ -202,17 +202,13 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Choose Home or Away")
-            .confirmationDialog("Set your home to", isPresented: $showPicker, titleVisibility: .visible) {
-                Button("Home") { choosePresence(.home) }
-                Button("Away") { choosePresence(.away) }
-                if configured {
-                    Button("Open Nest Secure") { path.append(.secure) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(configured
-                     ? "This also arms your Nest Secure. To turn it off, open Nest Secure."
-                     : "Away tells your thermostats you're out, if they support it.")
+            .sheet(isPresented: $showPicker) {
+                PresenceSheet(
+                    isAway: away,
+                    hasSecure: configured,
+                    onPick: { choosePresence($0 == .away ? .away : .home) },
+                    onOpenSecure: { path.append(.secure) }
+                )
             }
             .alert("Couldn't change that", isPresented: Binding(get: { heroMessage != nil }, set: { if !$0 { heroMessage = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -499,5 +495,79 @@ private struct HeroCircle: View {
         }
         .frame(width: 114, height: 114)
         .accessibilityHidden(true)
+    }
+}
+
+/// The Home / Away chooser: two big circles side by side, the current one ringed.
+private struct PresenceSheet: View {
+    enum Choice { case home, away }
+
+    let isAway: Bool
+    let hasSecure: Bool
+    let onPick: (Choice) -> Void
+    let onOpenSecure: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 26) {
+            Text("Home/Away")
+                .font(.nest(20, .medium))
+                .padding(.top, 22)
+
+            HStack(spacing: 44) {
+                option(.home, "Home", "house.fill", selected: !isAway)
+                option(.away, "Away", "figure.walk.departure", selected: isAway)
+            }
+
+            VStack(spacing: 10) {
+                Text(hasSecure
+                     ? "Choosing one also arms your Nest Secure."
+                     : "Away tells your thermostats you're out, if they support it.")
+                    .font(.nest(14))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                if hasSecure {
+                    Button("Open Nest Secure") {
+                        dismiss()
+                        onOpenSecure()
+                    }
+                    .font(.nest(16))
+                    .foregroundStyle(NestTheme.spinner)
+                }
+            }
+            .padding(.horizontal, 28)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            LinearGradient(colors: [Color(hex: 0x293036), Color(hex: 0x454F59)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
+        .presentationDetents([.height(hasSecure ? 380 : 340)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func option(_ choice: Choice, _ title: String, _ symbol: String, selected: Bool) -> some View {
+        Button {
+            onPick(choice)
+            dismiss()
+        } label: {
+            VStack(spacing: 10) {
+                ZStack {
+                    Circle().fill(.black.opacity(0.25))
+                    Circle().strokeBorder(selected ? NestTheme.spinner : .white.opacity(0.2), lineWidth: selected ? 3 : 1.5)
+                    Image(systemName: symbol)
+                        .font(.system(size: 44))
+                        .opacity(selected ? 1 : 0.7)
+                }
+                .frame(width: 104, height: 104)
+                Text(title)
+                    .font(.nest(18, selected ? .medium : .regular))
+                    .opacity(selected ? 1 : 0.7)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

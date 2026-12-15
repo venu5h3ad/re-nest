@@ -16,6 +16,18 @@ Google's cloud. You add the products you have; each one connects through a serve
 > working smoke and CO detectors.
 
 
+
+## Test mode
+
+Settings > Testing > **Test mode: full house** fills the app with pretend Nest products: six thermostats
+(heating, cooling, heat-cool, off, eco and offline) and four cameras that show a simulated picture. Nothing
+is sent anywhere. It is meant for trying every screen with no hardware and no accounts.
+
+## Privacy
+
+reNest writes no logs, uses no analytics, and has no background modes: it only talks to your products while
+it is open. Credentials are kept in the iOS Keychain.
+
 ## What's in the app
 
 - (also all media contents under the ReNest folder

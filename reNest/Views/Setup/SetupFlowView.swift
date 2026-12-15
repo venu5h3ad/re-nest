@@ -264,22 +264,22 @@ struct SetupFlowView: View {
                 .font(.nest(16))
                 .foregroundStyle(Color(hex: 0x3F4150))
             VStack(spacing: 0) {
-                productRow("thermometer.medium", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
+                productRow("product-thermostat-d3", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
                     product = .noLongerEvil
                     step = .nleForm
                 }
                 Divider()
-                productRow("house.fill", "Homebridge thermostats", "Nest Accfactory or any Homebridge thermostat") {
+                productRow("product-thermostat-e", "Homebridge thermostats", "Nest Accfactory or any Homebridge thermostat") {
                     product = .homebridge
                     step = .homebridgeForm
                 }
                 Divider()
-                productRow("icloud.and.arrow.down", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
+                productRow("product-camera", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
                     product = .nestCloud
                     step = .nestCloudForm
                 }
                 Divider()
-                productRow("shield.lefthalf.filled", "Nest Secure", "Guard, Detect and Tag, through your own server") {
+                productRow("product-secure", "Nest Secure", "Guard, Detect and Tag, through your own server") {
                     product = .secure
                     step = .secureHelp
                 }
@@ -297,13 +297,33 @@ struct SetupFlowView: View {
         }
     }
 
+    /// A photo across the top of a setup page.
+    private func heroImage(_ name: String) -> some View {
+        Image(name)
+            .resizable()
+            .scaledToFill()
+            .frame(height: 150)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
     private func productRow(_ symbol: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .font(.system(size: 22))
-                    .foregroundStyle(NestTheme.blue)
-                    .frame(width: 34)
+                if symbol.hasPrefix("product-") {
+                    Image(symbol)
+                        .resizable()
+                        .renderingMode(symbol == "product-secure" ? .template : .original)
+                        .scaledToFit()
+                        .foregroundStyle(NestTheme.blue)
+                        .frame(width: 46, height: 46)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 22))
+                        .foregroundStyle(NestTheme.blue)
+                        .frame(width: 46)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.nest(17, .medium)).foregroundStyle(NestTheme.titleText)
                     Text(subtitle).font(.nest(14)).foregroundStyle(NestTheme.bodyText)
@@ -322,6 +342,7 @@ struct SetupFlowView: View {
 
     private var nleForm: some View {
         VStack(alignment: .leading, spacing: 16) {
+            heroImage("hero-thermostat")
             title("Connect your thermostat")
             paragraph("Gen 1 and Gen 2 Learning Thermostats can check in to a NoLongerEvil server instead of Nest's retired cloud. Enter the address of that server's control panel. It's the one on port 8082.")
             field("Server address", "192.168.1.50:8082", text: $nleAddress, url: true)
@@ -389,6 +410,7 @@ struct SetupFlowView: View {
 
     private var nestCloudForm: some View {
         VStack(alignment: .leading, spacing: 16) {
+            heroImage("hero-camera")
             title("Nest cameras (direct)")
             paragraph("reNest can sign in to your Google Home account itself and show live video from your Nest cameras. No Homebridge needed. It does what Nest Accfactory does, using Google's internal Google Home service, which isn't an official API and could stop working.")
 
