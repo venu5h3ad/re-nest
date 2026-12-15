@@ -120,10 +120,10 @@ struct ThermostatDetailView: View {
     private func bottomBar(_ thermostat: Thermostat) -> some View {
         HStack(spacing: 0) {
             modeMenu(thermostat)
-            placeholder("leaf.fill", "ECO")
-            placeholder("fan.fill", "FAN")
-            placeholder("calendar.badge.clock", "SCHEDULE")
-            placeholder("clock.arrow.circlepath", "HISTORY")
+            placeholder("tool-eco", "ECO")
+            placeholder("tool-fan", "FAN")
+            placeholder("tool-schedule", "SCHEDULE")
+            placeholder("tool-history", "HISTORY")
         }
         .padding(.top, 10)
         .padding(.bottom, 6)
@@ -167,10 +167,19 @@ struct ThermostatDetailView: View {
             .accessibilityHidden(true)
     }
 
+    /// A bar image from the asset catalog (names starting "tool-"), or an SF Symbol.
+    @ViewBuilder
+    private func barIcon(_ name: String) -> some View {
+        if name.hasPrefix("tool-") {
+            Image(name).resizable().scaledToFit().frame(width: 24, height: 24)
+        } else {
+            Image(systemName: name).font(.system(size: 22))
+        }
+    }
+
     private func barItem(_ symbol: String, _ title: String) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol)
-                .font(.system(size: 22))
+            barIcon(symbol)
                 .frame(height: 26)
             Text(title)
                 .font(.nest(10.5, .medium))

@@ -143,12 +143,12 @@ struct HomeView: View {
                     withAnimation { showDrawer = false }
                     path.append(.messages)
                 } label: {
-                    drawerCircle("bubble.fill", "Messages", top: 0x37BDFB, bottom: 0x1BA2F9)
+                    drawerCircle("menu-circle-blue", "menu-glyph-message", "Messages")
                 }
                 Button {
                     showSupport = true
                 } label: {
-                    drawerCircle("info", "Support", top: 0xFFA747, bottom: 0xFF8627)
+                    drawerCircle("menu-circle-orange", "menu-glyph-support", "Support")
                 }
             }
             .buttonStyle(.plain)
@@ -164,14 +164,13 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func drawerCircle(_ symbol: String, _ title: String, top: UInt32, bottom: UInt32) -> some View {
+    private func drawerCircle(_ disc: String, _ glyph: String, _ title: String) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 3)
+            ZStack {
+                Image(disc).resizable().scaledToFit()
+                Image(glyph).resizable().scaledToFit().frame(width: 26, height: 26)
+            }
+            .frame(width: 60, height: 60)
             Text(title)
                 .font(.nest(16))
                 .foregroundStyle(.white)
