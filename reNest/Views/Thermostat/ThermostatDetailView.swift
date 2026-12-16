@@ -169,7 +169,9 @@ struct ThermostatDetailView: View {
     /// A bar image from the asset catalog (names starting "tool-"), or an SF Symbol.
     @ViewBuilder
     private func barIcon(_ name: String) -> some View {
-        if name.hasPrefix("tool-") || name.hasPrefix("mode-") || name.hasPrefix("eco-") {
+        if let mode = Thermostat.Mode.allCases.first(where: { symbol(for: $0) == name }), mode != .off {
+            ModeBadge(mode: mode, size: 28)
+        } else if name.hasPrefix("tool-") || name.hasPrefix("mode-") || name.hasPrefix("eco-") {
             Image(name)
                 .resizable()
                 .renderingMode(name.hasPrefix("mode-") ? .template : .original)

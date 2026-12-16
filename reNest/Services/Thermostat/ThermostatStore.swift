@@ -234,6 +234,7 @@ final class ThermostatStore {
             if let hold = pending[item.id] {
                 if let target = hold.target { item.target = target }
                 if let mode = hold.mode { item.mode = mode }
+                if hold.target != nil || hold.mode != nil { item.inferActivity() }
                 if let eco = hold.eco { item.isEco = eco }
                 if let fan = hold.fan { item.fanOn = fan }
             }
@@ -258,6 +259,7 @@ final class ThermostatStore {
             return
         }
 
+        item.inferActivity()
         pending[id] = Pending(target: clamped, mode: pending[id]?.mode, until: Date().addingTimeInterval(25))
         replaceLive(item)
         rebuild()
@@ -279,6 +281,7 @@ final class ThermostatStore {
             return
         }
 
+        item.inferActivity()
         pending[id] = Pending(target: pending[id]?.target, mode: mode, until: Date().addingTimeInterval(25))
         replaceLive(item)
         rebuild()

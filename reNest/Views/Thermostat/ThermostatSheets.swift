@@ -53,11 +53,40 @@ struct ModeSheet: View {
 
     @ViewBuilder
     private func icon(for mode: Thermostat.Mode) -> some View {
+        if mode == .off {
+            Image(systemName: "power").font(.system(size: 22))
+        } else {
+            ModeBadge(mode: mode)
+        }
+    }
+}
+
+/// A heat, cool or heat-cool icon in color on a white disc, so it reads on any screen color.
+struct ModeBadge: View {
+    let mode: Thermostat.Mode
+    var size: CGFloat = 34
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.white)
+            glyph
+                .frame(width: size * 0.58, height: size * 0.58)
+        }
+        .frame(width: size, height: size)
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
         switch mode {
-        case .heat: Image("mode-heat").resizable().renderingMode(.template).scaledToFit()
-        case .cool: Image("mode-cool").resizable().renderingMode(.template).scaledToFit()
-        case .range: Image("mode-range").resizable().renderingMode(.template).scaledToFit()
-        case .off: Image(systemName: "power").font(.system(size: 22))
+        case .heat:
+            Image("mode-heat").resizable().renderingMode(.template).scaledToFit().foregroundStyle(NestTheme.heat)
+        case .cool:
+            Image("mode-cool").resizable().renderingMode(.template).scaledToFit().foregroundStyle(NestTheme.cool)
+        case .range:
+            Image("mode-range").resizable().renderingMode(.template).scaledToFit()
+                .foregroundStyle(LinearGradient(colors: [NestTheme.heat, NestTheme.cool], startPoint: .leading, endPoint: .trailing))
+        case .off:
+            Image(systemName: "power").foregroundStyle(.gray)
         }
     }
 }

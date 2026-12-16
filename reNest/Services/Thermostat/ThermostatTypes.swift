@@ -67,11 +67,41 @@ nonisolated struct Thermostat: Identifiable, Equatable, Sendable {
     var isEco = false
     var fanOn = false
 
+    /// What the thermostat is doing right now. The device's own heating / cooling flags are used,
+    /// but never when they contradict the mode and the numbers (heating while the room is warmer
+    /// than the target, cooling while in heat mode), so the color can't get stuck.
     var activity: Activity {
         if mode == .off { return .off }
-        if isHeating { return .heating }
-        if isCooling { return .cooling }
+        let wantsHeat: Bool
+        let wantsCool: Bool
+        switch mode {
+        case .heat: wantsHeat = ambient <= target; wantsCool = false
+        case .cool: wantsHeat = false; wantsCool = ambient >= target
+        case .range: wantsHeat = ambient <= (low ?? target); wantsCool = ambient >= (high ?? target)
+        case .off: wantsHeat = false; wantsCool = false
+        }
+        if isHeating && wantsHeat { return .heating }
+        if isCooling && wantsCool { return .cooling }
         return .idle
+    }
+
+    /// Works out heating / cooling from the mode and targets. Used right after a change on the
+    /// phone, before the device has had time to report what it is doing.
+    mutating func inferActivity() {
+        switch mode {
+        case .heat:
+            isHeating = ambient < target
+            isCooling = false
+        case .cool:
+            isCooling = ambient > target
+            isHeating = false
+        case .range:
+            isHeating = ambient < (low ?? target)
+            isCooling = ambient > (high ?? target)
+        case .off:
+            isHeating = false
+            isCooling = false
+        }
     }
 
     /// The dial can only set one target. In heat-cool mode the device has two.
