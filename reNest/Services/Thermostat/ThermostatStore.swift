@@ -147,6 +147,29 @@ final class ThermostatStore {
         rebuild()
     }
 
+    /// Demo only: puts a pretend product into the demo house.
+    func addDemoProduct(_ kind: DemoProduct, name: String) {
+        guard debugHouse else { return }
+        let suffix = String(UUID().uuidString.prefix(6))
+        switch kind {
+        case .thermostat:
+            var item = Thermostat(id: "debug-added-\(suffix)", name: name, source: .demo,
+                                  scale: demos.first?.scale ?? .fahrenheit, mode: .heat, ambient: 66, target: 70)
+            item.humidity = 40
+            item.outdoor = 41
+            Self.updateDemoActivity(&item)
+            demos.append(item)
+            historyLog[item.id] = Self.syntheticHistory(for: item)
+            rebuild()
+        case .camera: nestCloud.addDebugCamera(name: name, isDoorbell: false)
+        case .doorbell: nestCloud.addDebugCamera(name: name, isDoorbell: true)
+        case .protect: protects.append(ProtectDevice(id: "demo-protect-\(suffix)", name: name, wired: false, battery: 100))
+        case .sensor: demoSensors.append(TempSensor(id: "demo-sensor-\(suffix)", name: name, celsius: 21.5, battery: 100))
+        case .lock: locks.append(NestLock(id: "demo-lock-\(suffix)", name: name))
+        case .detect: break   // added to the Secure's sensor list by the caller
+        }
+    }
+
     /// Demo only: lock or unlock, taking a moment like the real thing.
     func setLock(_ id: String, locked: Bool) {
         guard let index = locks.firstIndex(where: { $0.id == id }), !locks[index].isMoving,

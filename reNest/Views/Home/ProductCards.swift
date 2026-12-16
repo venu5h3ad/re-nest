@@ -101,20 +101,11 @@ struct ThermostatCard: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 8) {
                     ZStack {
-                        Circle().fill(colored ? thermostat.color : Color(hex: 0x30363B).opacity(0.88))
-                        if colored {
+                        Image(puckName).resizable().scaledToFit()
+                        if showsNumber {
                             Text(label)
-                                .font(.nest(46))
+                                .font(.nest(thermostat.centerText == nil ? 46 : 30))
                                 .foregroundStyle(.white)
-                        } else if thermostat.isOnline && thermostat.mode != .off {
-                            // Resting: the old app shows waves, not a number.
-                            Image(systemName: "water.waves")
-                                .font(.system(size: 42, weight: .light))
-                                .foregroundStyle(.white.opacity(0.9))
-                        } else {
-                            Text(thermostat.isOnline ? "Off" : "—")
-                                .font(.nest(24))
-                                .foregroundStyle(.white.opacity(0.85))
                         }
                     }
                     .frame(width: 112, height: 112)
@@ -142,6 +133,20 @@ struct ThermostatCard: View {
             .padding(12)
         }
         .accessibilityLabel("\(thermostat.name), \(thermostat.summary)")
+    }
+
+    private var puckName: String {
+        if !thermostat.isOnline { return "puck-thermo-offline" }
+        switch thermostat.activity {
+        case .heating: return "puck-thermo-heat"
+        case .cooling: return "puck-thermo-cool"
+        case .idle: return "puck-thermo-idle"
+        case .off: return "puck-thermo-off"
+        }
+    }
+
+    private var showsNumber: Bool {
+        thermostat.isOnline && thermostat.mode != .off
     }
 
     private var colored: Bool {
@@ -178,13 +183,10 @@ struct TempSensorCard: View {
         } content: {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 8) {
-                    ZStack {
-                        Circle().fill(Color(hex: 0x30363B).opacity(0.88))
-                        Image(systemName: "thermometer.medium")
-                            .font(.system(size: 42, weight: .light))
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                    .frame(width: 112, height: 112)
+                    Image("puck-sensor-idle")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 112, height: 112)
                     .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
                     Text("Temperature Sensor")
                         .font(.nest(16))
@@ -222,9 +224,10 @@ struct LockCard: View {
                         if lock.isMoving {
                             ProgressView().tint(.white)
                         } else {
-                            Image(systemName: lock.isLocked ? "lock.fill" : "lock.open.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.white)
+                            Image(lock.isLocked ? "lock-white" : "lock-open-white")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 44, height: 44)
                         }
                     }
                     .frame(width: 112, height: 112)
@@ -294,10 +297,7 @@ struct ProtectCard: View {
         case .emergency:
             Image("protect-puck-emergency").resizable().scaledToFit()
         case .headsUp:
-            ZStack {
-                Circle().fill(Color(hex: 0xF7F7F7))
-                Circle().stroke(device.color, lineWidth: 7).padding(14)
-            }
+            Image("puck-protect-headsup").resizable().scaledToFit()
         }
     }
 }

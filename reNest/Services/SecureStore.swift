@@ -164,6 +164,18 @@ final class SecureStore {
         return nil
     }
 
+    /// Demo only: a Nest Detect added through the pretend setup.
+    func demoAddSensor(name: String) {
+        guard demo else { return }
+        var sensor = DetectSensor()
+        sensor.nodeId = "demo-\(UUID().uuidString.prefix(6))"
+        sensor.whereLabel = name
+        sensor.placement = "DOOR"
+        sensor.openCloseState = "CLOSED"
+        sensor.batteryStatus = "OK"
+        demoStatus.detects.append(sensor)
+    }
+
     /// Demo only: open or close a door or window, or start and stop motion. If the alarm is armed
     /// and that sensor is one it watches, the alarm goes off after a ten second warning.
     func demoToggle(_ sensorID: String) {

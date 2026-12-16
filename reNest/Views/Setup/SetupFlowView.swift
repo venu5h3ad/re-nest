@@ -47,7 +47,7 @@ struct SetupFlowView: View {
     }
 
     private enum Step: Equatable {
-        case welcome, products
+        case welcome, products, demoPair
         case nleForm, homebridgeForm, nestCloudForm, secureHelp, secureForm, protectForm
         case testing
         case success(String)
@@ -73,6 +73,7 @@ struct SetupFlowView: View {
     @State private var cloudToken = ""
     @State private var cloudDevice = ""
     @State private var secureAddress = ""
+    @State private var demoProduct: DemoProduct?
     @State private var protectIssue = ""
     @State private var protectCookie = ""
     @State private var protectKey = ""
@@ -172,7 +173,7 @@ struct SetupFlowView: View {
 
     private func goBack() {
         switch step {
-        case .nleForm, .homebridgeForm, .nestCloudForm, .secureHelp, .protectForm: step = .products
+        case .nleForm, .homebridgeForm, .nestCloudForm, .secureHelp, .protectForm, .demoPair: step = .products
         case .secureForm: step = .secureHelp
         case .failure:
             switch product {
@@ -194,6 +195,7 @@ struct SetupFlowView: View {
         switch step {
         case .welcome: welcome
         case .products: products
+        case .demoPair: demoPair
         case .nleForm: nleForm
         case .homebridgeForm: homebridgeForm
         case .nestCloudForm: nestCloudForm
@@ -271,6 +273,29 @@ struct SetupFlowView: View {
             Text("Choose the product you're setting up.")
                 .font(.nest(16))
                 .foregroundStyle(Color(hex: 0x3F4150))
+            if store.debugHouse {
+                Text("Demo home is on. These pretend products walk through the real setup steps and then appear in your demo house.")
+                    .font(.nest(14))
+                    .foregroundStyle(NestTheme.bodyText)
+                VStack(spacing: 0) {
+                    ForEach(DemoProduct.allCases) { item in
+                        productRow(item.rowImage, item.title, item.subtitle) {
+                            demoProduct = item
+                            step = .demoPair
+                        }
+                        if item != DemoProduct.allCases.last { Divider() }
+                    }
+                }
+                .background(.white)
+                .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
+                .padding(.horizontal, -24)
+
+                Text("Real products")
+                    .font(.nest(16, .medium))
+                    .foregroundStyle(NestTheme.titleText)
+                    .padding(.top, 8)
+            }
             VStack(spacing: 0) {
                 productRow("product-thermostat-d3", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
                     product = .noLongerEvil
@@ -310,6 +335,18 @@ struct SetupFlowView: View {
         }
     }
 
+    @ViewBuilder
+    private var demoPair: some View {
+        if let demoProduct {
+            DemoPairView(product: demoProduct) { name in
+                store.addDemoProduct(demoProduct, name: name)
+                if demoProduct == .detect { secure.demoAddSensor(name: name) }
+                step = .success("\(name) was added to your demo house. It's on your home screen.")
+            }
+            .id(demoProduct)
+        }
+    }
+
     /// A photo across the top of a setup page.
     private func heroImage(_ name: String) -> some View {
         Image(name)
@@ -324,7 +361,7 @@ struct SetupFlowView: View {
     private func productRow(_ symbol: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if symbol.hasPrefix("product-") {
+                if symbol.hasPrefix("product-") || symbol.hasPrefix("pair-") || symbol.hasPrefix("puck-") || symbol == "protect-puck-ok" {
                     Image(symbol)
                         .resizable()
                         .renderingMode(symbol == "product-secure" ? .template : .original)
@@ -644,7 +681,7 @@ struct SetupFlowView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 44))
                 .foregroundStyle(NestTheme.armedGreen)
-            Text("Connected")
+            Text(demoProduct != nil && product == nil ? "Added" : "Connected")
                 .font(.nest(30, .medium))
                 .foregroundStyle(NestTheme.titleText)
             Text(message)
@@ -653,7 +690,7 @@ struct SetupFlowView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 12) {
-                Button("Add another product") { product = nil; step = .products }
+                Button("Add another product") { product = nil; demoProduct = nil; step = .products }
                     .buttonStyle(NestButtonStyle())
                 Button("Continue", action: onClose)
                     .buttonStyle(NestButtonStyle())

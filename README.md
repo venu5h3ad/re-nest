@@ -43,6 +43,10 @@ heat-cool, off, eco and offline), four cameras that show a simulated picture, an
 window and motion sensors (Home / Away / Off work, any passcode disarms). Nothing is sent anywhere. It is
 meant for trying every screen with no hardware and no accounts.
 
+With Demo home on, **Add product** also lists seven pretend products (thermostat, camera, doorbell, Nest
+Detect, Protect, Temperature Sensor, lock). Each walks through the old app's setup pages with the original
+pictures (intro, get ready, scan or entry key, connecting, name it) and then appears in the demo house.
+
 ## Privacy
 
 reNest writes no logs, uses no analytics, and has no background modes: it only talks to your products while

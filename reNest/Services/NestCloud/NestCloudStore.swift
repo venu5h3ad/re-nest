@@ -25,9 +25,10 @@ final class NestCloudStore {
     private(set) var status: Status = .off
     private var realCameras: [NestCamera] = []
     private var debug = false
+    private var debugExtra: [NestCamera] = []
     /// The cameras to show: your real ones, or a house of pretend ones in test mode.
     var cameras: [NestCamera] {
-        debug ? Self.debugCameras : realCameras
+        debug ? Self.debugCameras + debugExtra : realCameras
     }
     @ObservationIgnored private(set) var foyer: FoyerClient?
 
@@ -38,7 +39,15 @@ final class NestCloudStore {
 
     var isEnabled: Bool { status != .off || debug }
 
-    func setDebug(_ on: Bool) { debug = on }
+    func setDebug(_ on: Bool) {
+        debug = on
+        if !on { debugExtra = [] }
+    }
+
+    /// Demo only: a camera or doorbell added through the pretend setup.
+    func addDebugCamera(name: String, isDoorbell: Bool) {
+        debugExtra.append(NestCamera(id: "debug-added-\(UUID().uuidString.prefix(6))", name: name, streamingID: "debug", isDoorbell: isDoorbell))
+    }
 
     static let debugCameras: [NestCamera] = [
         NestCamera(id: "debug-cam-1", name: "Front Door", streamingID: "debug"),
