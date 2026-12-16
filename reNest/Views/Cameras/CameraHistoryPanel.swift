@@ -10,7 +10,7 @@
 import SwiftUI
 
 struct CameraHistoryPanel: View {
-    enum Kind: String, CaseIterable { case motion = "Motion", sound = "Sound", person = "People", clip = "Clips" }
+    enum Kind: String, CaseIterable { case motion = "Motion", sound = "Sound", person = "People", clip = "Clips", doorbell = "Doorbell" }
     enum Span: String, CaseIterable { case day = "24 HOURS", week = "7 DAYS", sixty = "60 DAYS" }
 
     struct Event: Identifiable {
@@ -25,6 +25,8 @@ struct CameraHistoryPanel: View {
 
     /// The event being replayed, or nil while watching live. Shared with the picture above.
     @Binding var playing: String?
+    var isDoorbell = false
+    @State private var seeded = false
 
     @State private var events: [Event] = [
         Event(id: "a", title: "Dog bark", time: "9:48:07 AM", length: "10s", night: false, day: "Today", kind: .sound),
@@ -54,6 +56,12 @@ struct CameraHistoryPanel: View {
         }
         .background(panel)
         .foregroundStyle(.white)
+        .onAppear {
+            guard isDoorbell, !seeded else { return }
+            seeded = true
+            events.insert(Event(id: "r1", title: "Doorbell ring", time: "9:12:44 AM", length: "8s", night: false, day: "Today", kind: .doorbell), at: 0)
+            events.insert(Event(id: "r2", title: "Doorbell ring", time: "6:30:05 PM", length: "11s", night: true, day: "Yesterday", kind: .doorbell), at: 4)
+        }
     }
 
     private var todayCount: Int { visible.filter { $0.day == "Today" }.count }
@@ -160,6 +168,13 @@ struct CameraHistoryPanel: View {
         playing = event.title + " · " + event.time
     }
 
+    private func ring() {
+        let now = Date.now.formatted(date: .omitted, time: .standard)
+        events.insert(Event(id: UUID().uuidString, title: "Doorbell ring", time: now, length: "6s", night: false, day: "Today", kind: .doorbell), at: 0)
+        filter = nil
+        playing = "Doorbell ring · " + now
+    }
+
     private func newClip() {
         let now = Date.now.formatted(date: .omitted, time: .standard)
         events.insert(Event(id: UUID().uuidString, title: "Clip", time: now, length: "15s", night: false, day: "Today", kind: .clip), at: 0)
@@ -182,6 +197,12 @@ struct CameraHistoryPanel: View {
             }
             .buttonStyle(.plain)
             .disabled(playing == nil)
+            if isDoorbell {
+                Button { ring() } label: {
+                    barItem("RING") { Image(systemName: "bell.fill").resizable().scaledToFit() }
+                }
+                .buttonStyle(.plain)
+            }
             Button { newClip() } label: {
                 barItem("NEW CLIP") { Image(systemName: "film").resizable().scaledToFit() }
             }

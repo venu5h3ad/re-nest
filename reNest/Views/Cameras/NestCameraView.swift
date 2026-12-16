@@ -29,7 +29,7 @@ struct NestCameraView: View {
     @ViewBuilder
     private var content: some View {
         if let camera, camera.id.hasPrefix("debug-") {
-            DemoCameraScreen(name: camera.name)
+            DemoCameraScreen(name: camera.name, isDoorbell: camera.isDoorbell)
         } else if let camera, let foyer = store.nestCloud.foyer {
             #if canImport(WebRTC)
             LiveCameraContent(camera: camera, foyer: foyer)
@@ -102,6 +102,7 @@ private struct LiveCameraContent: View {
 /// The simulated camera: a live picture, or a replay of an event picked in the history below.
 private struct DemoCameraScreen: View {
     let name: String
+    var isDoorbell = false
     @State private var playing: String?
 
     var body: some View {
@@ -126,7 +127,7 @@ private struct DemoCameraScreen: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: playing)
-            CameraHistoryPanel(playing: $playing)
+            CameraHistoryPanel(playing: $playing, isDoorbell: isDoorbell)
         }
     }
 }
