@@ -287,7 +287,7 @@ struct SetupFlowView: View {
                     step = .nestCloudForm
                 }
                 Divider()
-                productRow("protect-puck-ok", "Nest Protect", "Smoke and CO alarms, read from your Nest account") {
+                productRow("protect-puck-ok", "Nest Protect and Temperature Sensor", "Smoke and CO alarms and room sensors, read from your Nest account") {
                     product = .protect
                     step = .protectForm
                 }
@@ -497,10 +497,14 @@ struct SetupFlowView: View {
                 step = .failure(error)
             } else {
                 protectIssue = ""; protectCookie = ""; protectKey = ""
-                let count = protect.devices.count
-                step = .success(count > 0
-                    ? "Found \(count == 1 ? "1 Protect" : "\(count) Protects") on your Nest account. They're on your home screen."
-                    : "Signed in, but this Nest account shows no Protects.")
+                let protects = protect.devices.count
+                let sensors = protect.sensors.count
+                var parts: [String] = []
+                if protects > 0 { parts.append(protects == 1 ? "1 Protect" : "\(protects) Protects") }
+                if sensors > 0 { parts.append(sensors == 1 ? "1 Temperature Sensor" : "\(sensors) Temperature Sensors") }
+                step = .success(parts.isEmpty
+                    ? "Signed in, but this Nest account shows no Protects or Temperature Sensors."
+                    : "Found \(parts.joined(separator: " and ")) on your Nest account. They're on your home screen.")
             }
         }
     }

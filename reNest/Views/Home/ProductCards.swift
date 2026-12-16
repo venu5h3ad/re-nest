@@ -51,10 +51,16 @@ struct RoomCard<Trailing: View, Content: View>: View {
 struct CameraCard: View {
     let name: String
     let demo: Bool
+    var isDoorbell = false
 
     var body: some View {
         RoomCard(title: name) {
-            EmptyView()
+            if isDoorbell {
+                HStack(spacing: 6) {
+                    Image(systemName: "bell.fill").font(.system(size: 14))
+                    Text("Doorbell").font(.nest(15))
+                }
+            }
         } content: {
             ZStack {
                 if demo {
@@ -78,7 +84,7 @@ struct CameraCard: View {
             .padding(.horizontal, 0)
             .allowsHitTesting(false)
         }
-        .accessibilityLabel("\(name), camera")
+        .accessibilityLabel("\(name), \(isDoorbell ? "doorbell" : "camera")")
         .accessibilityHint("Opens live view and history")
     }
 }
@@ -157,6 +163,97 @@ struct ThermostatCard: View {
         if thermostat.mode == .off { return "Off" }
         if let text = thermostat.centerText { return text }
         return "\(thermostat.target)"
+    }
+}
+
+// MARK: - Temperature sensor
+
+struct TempSensorCard: View {
+    let sensor: TempSensor
+    let scale: TemperatureScale
+
+    var body: some View {
+        RoomCard(title: sensor.name) {
+            Text("\(sensor.display(in: scale))°")
+        } content: {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle().fill(Color(hex: 0x30363B).opacity(0.88))
+                        Image(systemName: "thermometer.medium")
+                            .font(.system(size: 42, weight: .light))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                    .frame(width: 112, height: 112)
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+                    Text("Temperature Sensor")
+                        .font(.nest(16))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(sensor.display(in: scale))\(scale.symbol)")
+                    if let battery = sensor.battery { Text("Battery \(battery)%") }
+                }
+                .font(.nest(14))
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.top, 8)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+        }
+        .accessibilityLabel("\(sensor.name), temperature sensor, \(sensor.display(in: scale)) degrees")
+    }
+}
+
+// MARK: - Lock (demo only)
+
+struct LockCard: View {
+    let lock: NestLock
+    let onToggle: () -> Void
+
+    var body: some View {
+        RoomCard(title: lock.name) {
+            Text(lock.statusText)
+        } content: {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle().fill(Color(hex: 0x30363B).opacity(0.88))
+                        if lock.isMoving {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: lock.isLocked ? "lock.fill" : "lock.open.fill")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(width: 112, height: 112)
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+                    Text("Lock")
+                        .font(.nest(18))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Battery \(lock.battery)%")
+                        .font(.nest(14))
+                        .foregroundStyle(.white.opacity(0.8))
+                    Button(action: onToggle) {
+                        Text(lock.isLocked ? "Unlock" : "Lock")
+                            .font(.nest(16, .medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 20)
+                            .frame(height: 38)
+                            .background(Capsule().fill(Color(hex: 0x1A73E8)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(lock.isMoving)
+                }
+                .padding(.top, 8)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

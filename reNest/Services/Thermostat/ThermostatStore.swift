@@ -28,6 +28,8 @@ final class ThermostatStore {
     let nestCloud = NestCloudStore()
     /// Simulated Nest Protects, present only in the demo home.
     private(set) var protects: [ProtectDevice] = []
+    private(set) var demoSensors: [TempSensor] = []
+    private(set) var locks: [NestLock] = []
 
     @ObservationIgnored private var nle: NLEBackend?
     @ObservationIgnored private var homebridge: HomebridgeBackend?
@@ -79,6 +81,8 @@ final class ThermostatStore {
         if hasLiveSource { demoEnabled = false }
         nestCloud.setDebug(debugHouse)
         protects = debugHouse ? ProtectDevice.demo : []
+        demoSensors = debugHouse ? TempSensor.demo : []
+        locks = debugHouse ? NestLock.demo : []
         applyDemoSetting()
     }
 
@@ -143,6 +147,18 @@ final class ThermostatStore {
         rebuild()
     }
 
+    /// Demo only: lock or unlock, taking a moment like the real thing.
+    func setLock(_ id: String, locked: Bool) {
+        guard let index = locks.firstIndex(where: { $0.id == id }), !locks[index].isMoving,
+              locks[index].isLocked != locked else { return }
+        locks[index].state = locked ? .locking : .unlocking
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, let i = self.locks.firstIndex(where: { $0.id == id }) else { return }
+            self.locks[i].state = locked ? .locked : .unlocked
+        }
+    }
+
     func updateProtect(_ id: String, _ change: (inout ProtectDevice) -> Void) {
         guard let index = protects.firstIndex(where: { $0.id == id }) else { return }
         change(&protects[index])
@@ -155,6 +171,8 @@ final class ThermostatStore {
         historyLog = [:]
         nestCloud.setDebug(enabled)
         protects = enabled ? ProtectDevice.demo : []
+        demoSensors = enabled ? TempSensor.demo : []
+        locks = enabled ? NestLock.demo : []
         applyDemoSetting()
     }
 

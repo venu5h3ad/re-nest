@@ -44,12 +44,17 @@ nonisolated enum NestProtectError: LocalizedError {
     }
 }
 
+nonisolated struct NestAccountSnapshot: Sendable {
+    var protects: [ProtectDevice] = []
+    var sensors: [TempSensor] = []
+}
+
 nonisolated struct NestProtectClient: Sendable {
     let credentials: NestProtectCredentials
 
     private static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
 
-    func fetch() async throws -> [ProtectDevice] {
+    func fetch() async throws -> NestAccountSnapshot {
         let google = try await googleAccessToken()
         let jwt = try await nestJWT(googleToken: google)
         let session = try await nestSession(jwt: jwt)
@@ -119,7 +124,7 @@ nonisolated struct NestProtectClient: Sendable {
         return Session(base: base.hasSuffix("/") ? String(base.dropLast()) : base, userID: userID, token: token)
     }
 
-    private func protects(session: Session) async throws -> [ProtectDevice] {
+    private func protects(session: Session) async throws -> NestAccountSnapshot {
         guard let url = URL(string: "\(session.base)/api/0.1/user/\(session.userID)/app_launch") else {
             throw NestProtectError.unexpected("Nest sent an address reNest can't use.")
         }
@@ -131,10 +136,40 @@ nonisolated struct NestProtectClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("https://home.nest.com", forHTTPHeaderField: "Referer")
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let payload: [String: Any] = ["known_bucket_types": ["topaz", "where"], "known_bucket_versions": [Any]()]
+        let payload: [String: Any] = ["known_bucket_types": ["topaz", "kryptonite", "where"], "known_bucket_versions": [Any]()]
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let body = try await json(request, stage: "Nest device list")
-        return Self.parse(buckets: body["updated_buckets"] as? [[String: Any]] ?? [])
+        let buckets = body["updated_buckets"] as? [[String: Any]] ?? []
+        return NestAccountSnapshot(protects: Self.parse(buckets: buckets), sensors: Self.parseSensors(buckets: buckets))
+    }
+
+    static func parseSensors(buckets: [[String: Any]]) -> [TempSensor] {
+        var rooms: [String: String] = [:]
+        for bucket in buckets {
+            guard (bucket["object_key"] as? String)?.hasPrefix("where.") == true,
+                  let value = bucket["value"] as? [String: Any],
+                  let wheres = value["wheres"] as? [[String: Any]] else { continue }
+            for entry in wheres {
+                if let id = entry["where_id"] as? String, let name = entry["name"] as? String { rooms[id] = name }
+            }
+        }
+        var found: [TempSensor] = []
+        for bucket in buckets {
+            guard let key = bucket["object_key"] as? String, key.hasPrefix("kryptonite."),
+                  let value = bucket["value"] as? [String: Any],
+                  let celsius = (value["current_temperature"] as? NSNumber)?.doubleValue else { continue }
+            let name = (value["where_id"] as? String).flatMap { rooms[$0] }
+                ?? (value["description"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? "Temperature Sensor"
+            let level = (value["battery_level"] as? NSNumber)?.intValue
+            found.append(TempSensor(
+                id: String(key.dropFirst("kryptonite.".count)),
+                name: name,
+                celsius: celsius,
+                battery: level.flatMap { (0...100).contains($0) ? $0 : nil }
+            ))
+        }
+        return found.sorted { $0.name < $1.name }
     }
 
     // MARK: Parsing

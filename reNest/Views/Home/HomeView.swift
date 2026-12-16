@@ -269,6 +269,8 @@ struct HomeView: View {
 
     // MARK: Products, one page like the old app
 
+    private var sensors: [TempSensor] { store.debugHouse ? store.demoSensors : protect.sensors }
+
     private var protects: [ProtectDevice] { store.debugHouse ? store.protects : protect.devices }
 
     private var productTabs: some View {
@@ -279,7 +281,7 @@ struct HomeView: View {
 
             ForEach(store.nestCloud.cameras) { camera in
                 NavigationLink(value: Route.nestCamera(camera.id)) {
-                    CameraCard(name: camera.name, demo: camera.id.hasPrefix("debug-"))
+                    CameraCard(name: camera.name, demo: camera.id.hasPrefix("debug-"), isDoorbell: camera.isDoorbell)
                 }
                 .buttonStyle(.plain)
             }
@@ -289,6 +291,14 @@ struct HomeView: View {
                     ThermostatCard(thermostat: thermostat)
                 }
                 .buttonStyle(.plain)
+            }
+
+            ForEach(sensors) { sensor in
+                TempSensorCard(sensor: sensor, scale: store.thermostats.first?.scale ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius))
+            }
+
+            ForEach(store.locks) { lock in
+                LockCard(lock: lock) { store.setLock(lock.id, locked: !lock.isLocked) }
             }
 
             ForEach(protects) { device in

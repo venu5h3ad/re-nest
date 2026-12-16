@@ -27,6 +27,15 @@ show status, batteries and alarms and checks every 30 seconds while the app is o
 test an alarm, and it is not a replacement for the Nest / Google Home app's alerts. The cookie works like a
 sign-in, so it is stored only in the iPhone Keychain, sent only to Google and Nest, and removable in Settings.
 
+## Doorbells, sensors and locks
+
+- **Doorbells** (Nest Hello, Nest Doorbell) come through the same Google Home sign-in as cameras, so they
+  appear as camera cards with a bell badge and open the same live view.
+- **Temperature Sensors** are read from your Nest account along with Protects (same three pasted values).
+- **Nest x Yale locks** have no live connection yet, so they only exist in the demo home, where Lock and
+  Unlock work.
+- Nest speakers, displays and Wifi points can't be controlled by reNest.
+
 ## Demo home
 
 Settings > Demo > **Demo home** fills the app with pretend Nest products: six thermostats (heating, cooling,

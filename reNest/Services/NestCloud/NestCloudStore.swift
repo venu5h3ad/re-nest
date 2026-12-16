@@ -45,6 +45,8 @@ final class NestCloudStore {
         NestCamera(id: "debug-cam-2", name: "Living Room", streamingID: "debug"),
         NestCamera(id: "debug-cam-3", name: "Backyard", streamingID: "debug"),
         NestCamera(id: "debug-cam-4", name: "Garage", streamingID: "debug"),
+        NestCamera(id: "debug-bell-1", name: "Front Doorbell", streamingID: "debug", isDoorbell: true),
+        NestCamera(id: "debug-bell-2", name: "Side Door", streamingID: "debug", isDoorbell: true),
     ]
 
     init() {

@@ -21,6 +21,7 @@ nonisolated struct NestCamera: Identifiable, Equatable, Sendable {
     var name: String
     /// The "DEVICE_..." id JoinStream needs.
     var streamingID: String
+    var isDoorbell = false
 }
 
 nonisolated struct FoyerClient: Sendable {
@@ -110,7 +111,8 @@ nonisolated struct FoyerClient: Sendable {
 
     private static func camera(from device: ProtoReader) -> NestCamera? {
         // Only cameras and doorbells.
-        if let type = device.first(6)?.string,
+        let deviceType = device.first(6)?.string
+        if let type = deviceType,
            !["action.devices.types.CAMERA", "action.devices.types.DOORBELL"].contains(type) {
             return nil
         }
@@ -139,7 +141,8 @@ nonisolated struct FoyerClient: Sendable {
         let name = [device.first(4)?.string, names?.first(2)?.string, names?.first(1)?.string]
             .compactMap { $0 }
             .first { !$0.isEmpty } ?? "Camera"
-        return NestCamera(id: googleUUID, name: name, streamingID: streamingID)
+        return NestCamera(id: googleUUID, name: name, streamingID: streamingID,
+                          isDoorbell: deviceType == "action.devices.types.DOORBELL")
     }
 
     // MARK: gRPC

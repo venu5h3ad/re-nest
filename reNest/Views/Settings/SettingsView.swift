@@ -66,7 +66,7 @@ struct SettingsView: View {
                     if protect.isConnected {
                         LabeledContent("Nest Protect", value: {
                             switch protect.status {
-                            case .ready: "\(protect.devices.count) Protects"
+                            case .ready: "\(protect.devices.count) Protects, \(protect.sensors.count) sensors"
                             case .connecting: "Connecting…"
                             case .failed(let message): message
                             case .off: ""

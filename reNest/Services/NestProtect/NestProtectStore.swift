@@ -18,6 +18,7 @@ final class NestProtectStore {
 
     private(set) var status: Status = .off
     private(set) var devices: [ProtectDevice] = []
+    private(set) var sensors: [TempSensor] = []
 
     @ObservationIgnored private var client: NestProtectClient?
 
@@ -51,7 +52,8 @@ final class NestProtectStore {
             KeychainStore.save(credentials.cookie, for: Key.cookie)
             KeychainStore.save(credentials.apiKey, for: Key.apiKey)
             client = candidate
-            devices = found
+            devices = found.protects
+            sensors = found.sensors
             status = .ready
             return nil
         } catch {
@@ -63,7 +65,9 @@ final class NestProtectStore {
     func refresh() async {
         guard let client else { return }
         do {
-            devices = try await client.fetch()
+            let found = try await client.fetch()
+            devices = found.protects
+            sensors = found.sensors
             status = .ready
         } catch {
             status = .failed(error.localizedDescription)
@@ -84,6 +88,7 @@ final class NestProtectStore {
         KeychainStore.delete(Key.apiKey)
         client = nil
         devices = []
+        sensors = []
         status = .off
     }
 }
