@@ -17,6 +17,7 @@ struct ThermostatDial: View {
     let isOff: Bool
     var isLocked = false
     var centerText: String?
+    var activity: Thermostat.Activity = .heating
     let range: ClosedRange<Int>
     let onChange: (Int) -> Void
 
@@ -86,7 +87,7 @@ struct ThermostatDial: View {
         let radius = size / 2 * 0.72
         return Text("\(ambient)")
             .font(.nest(size * 0.05, .medium))
-            .foregroundStyle(NestTheme.tick)
+            .foregroundStyle(NestTheme.tick(for: activity))
             .position(
                 x: size / 2 + cos(angle) * radius,
                 y: size / 2 + sin(angle) * radius
@@ -130,7 +131,7 @@ struct ThermostatDial: View {
         let discRadius = radius * 0.80
         context.fill(
             Path(ellipseIn: CGRect(x: center.x - discRadius, y: center.y - discRadius, width: discRadius * 2, height: discRadius * 2)),
-            with: .color(NestTheme.heatDisc)
+            with: .color(NestTheme.disc(for: activity))
         )
 
         // Darker wedge at the bottom of the ring.
@@ -161,7 +162,7 @@ struct ThermostatDial: View {
             path.addLine(to: CGPoint(x: center.x + cos(angle) * outer, y: center.y + sin(angle) * outer))
             context.stroke(
                 path,
-                with: .color(NestTheme.tick.opacity(isActive ? 0.95 : 0.45)),
+                with: .color(NestTheme.tick(for: activity).opacity(isActive ? 0.95 : 0.45)),
                 lineWidth: 1.2
             )
         }
@@ -169,7 +170,7 @@ struct ThermostatDial: View {
         guard !isOff else { return }
 
         // Ambient: thick pale-yellow tick.
-        strokeTick(&context, center: center, radius: radius, degrees: Double(ambient), length: 0.13, width: 4, color: NestTheme.tick)
+        strokeTick(&context, center: center, radius: radius, degrees: Double(ambient), length: 0.13, width: 4, color: NestTheme.tick(for: activity))
         // Target: bold white tick, drawn last so it wins when they coincide.
         guard !isLocked else { return }
         strokeTick(&context, center: center, radius: radius, degrees: Double(target), length: 0.17, width: 3.5, color: .white)

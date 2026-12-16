@@ -269,34 +269,34 @@ struct SetupFlowView: View {
     }
 
     private var products: some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 22) {
             Text("Choose the product you're setting up.")
                 .font(.nest(16))
                 .foregroundStyle(Color(hex: 0x3F4150))
-            if store.debugHouse {
-                Text("Demo home is on. These pretend products walk through the real setup steps and then appear in your demo house.")
-                    .font(.nest(14))
-                    .foregroundStyle(NestTheme.bodyText)
-                VStack(spacing: 0) {
-                    ForEach(DemoProduct.allCases) { item in
-                        productRow(item.rowImage, item.title, item.subtitle) {
-                            demoProduct = item
-                            step = .demoPair
-                        }
-                        if item != DemoProduct.allCases.last { Divider() }
-                    }
-                }
-                .background(.white)
-                .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
-                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
-                .padding(.horizontal, -24)
 
-                Text("Real products")
-                    .font(.nest(16, .medium))
-                    .foregroundStyle(NestTheme.titleText)
-                    .padding(.top, 8)
+            if store.debugHouse {
+                Text("Demo home is on, so each group also has a pretend product that walks through setup and then appears in your demo house.")
+                    .font(.nest(13))
+                    .foregroundStyle(NestTheme.bodyText)
             }
-            VStack(spacing: 0) {
+
+            category("Doorbells", banner: "pair-doorbell") {
+                productRow("pair-doorbell", "Nest Hello and Nest Doorbell", "Sign in with a Google Home token, same as cameras") {
+                    product = .nestCloud
+                    step = .nestCloudForm
+                }
+                demoRow(.doorbell)
+            }
+
+            category("Cameras", banner: "pair-camera-hero") {
+                productRow("product-camera", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
+                    product = .nestCloud
+                    step = .nestCloudForm
+                }
+                demoRow(.camera)
+            }
+
+            category("Thermostats", banner: "pair-thermo-d3") {
                 productRow("product-thermostat-d3", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
                     product = .noLongerEvil
                     step = .nleForm
@@ -307,31 +307,79 @@ struct SetupFlowView: View {
                     step = .homebridgeForm
                 }
                 Divider()
-                productRow("product-camera", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
-                    product = .nestCloud
-                    step = .nestCloudForm
-                }
-                Divider()
-                productRow("protect-puck-ok", "Nest Protect and Temperature Sensor", "Smoke and CO alarms and room sensors, read from your Nest account") {
-                    product = .protect
-                    step = .protectForm
-                }
-                Divider()
-                productRow("product-secure", "Nest Secure", "Guard, Detect and Tag, through your own server") {
-                    product = .secure
-                    step = .secureHelp
-                }
-                Divider()
                 productRow("sparkles", "Try the demo thermostat", "A simulated thermostat, no hardware needed") {
                     product = nil
                     store.setDemo(true)
                     step = .success("A demo thermostat is on your home screen. It isn't connected to anything, but it's a good way to try the dial.")
                 }
+                demoRow(.thermostat)
+            }
+
+            category("Nest Secure", banner: "pair-detect") {
+                productRow("product-secure", "Nest Secure", "Guard, Detect and Tag, through your own server") {
+                    product = .secure
+                    step = .secureHelp
+                }
+                demoRow(.detect)
+            }
+
+            category("Nest Protect", banner: "pair-protect-key") {
+                productRow("protect-puck-ok", "Nest Protect", "Smoke and CO alarms, read from your Nest account") {
+                    product = .protect
+                    step = .protectForm
+                }
+                demoRow(.protect)
+            }
+
+            category("Temperature Sensors", banner: "pair-sensor-hero") {
+                productRow("puck-sensor-idle", "Nest Temperature Sensor", "Room sensors, read from your Nest account") {
+                    product = .protect
+                    step = .protectForm
+                }
+                demoRow(.sensor)
+            }
+
+            if store.debugHouse {
+                category("Locks", banner: nil) {
+                    demoRow(.lock)
+                }
+            }
+        }
+    }
+
+    /// A group of setup choices with a picture and a heading, like the old Add product list.
+    private func category<Rows: View>(_ title: String, banner: String?, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let banner {
+                Image(banner)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 110)
+                    .background(Color(hex: 0xEEF0F2), in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(.nest(20, .medium))
+                .foregroundStyle(NestTheme.titleText)
+            VStack(spacing: 0) {
+                rows()
             }
             .background(.white)
             .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
             .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xE3E5E8)).frame(height: 1) }
             .padding(.horizontal, -24)   // rows run edge to edge, like the original
+        }
+    }
+
+    @ViewBuilder
+    private func demoRow(_ item: DemoProduct) -> some View {
+        if store.debugHouse {
+            Divider()
+            productRow(item.rowImage, "Demo: \(item.title)", item.subtitle) {
+                demoProduct = item
+                step = .demoPair
+            }
         }
     }
 

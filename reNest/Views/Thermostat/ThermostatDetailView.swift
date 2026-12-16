@@ -42,6 +42,7 @@ struct ThermostatDetailView: View {
                         isOff: thermostat.mode == .off,
                         isLocked: thermostat.isDialLocked,
                         centerText: thermostat.centerText,
+                        activity: thermostat.activity,
                         range: thermostat.scale.range
                     ) { newValue in
                         store.setTarget(id: thermostat.id, to: newValue)
@@ -110,7 +111,7 @@ struct ThermostatDetailView: View {
 
     private func row(_ title: String, _ value: String) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(NestTheme.heatDivider).frame(height: 1)
+            Rectangle().fill(NestTheme.divider(for: thermostat.activity)).frame(height: 1)
             HStack {
                 Text(title)
                 Spacer()

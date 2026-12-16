@@ -112,6 +112,32 @@ enum NestTheme {
     static let tick = Color(hex: 0xFEE4B6)
     static let cool = Color(hex: 0x1B8CE0)
     static let idle = Color(hex: 0x3A3D44)
+    static let coolDisc = Color(hex: 0x2796E6)
+    static let coolDivider = Color(hex: 0x1679BF)
+    static let coolTick = Color(hex: 0xD3EBFC)
+    static let idleDisc = Color(hex: 0x4B4F57)
+    static let idleDivider = Color(hex: 0x2F3238)
+
+    /// The lighter disc inside the thermostat dial, matching what the thermostat is doing.
+    static func disc(for activity: Thermostat.Activity) -> Color {
+        switch activity {
+        case .heating: heatDisc
+        case .cooling: coolDisc
+        case .idle, .off: idleDisc
+        }
+    }
+
+    static func divider(for activity: Thermostat.Activity) -> Color {
+        switch activity {
+        case .heating: heatDivider
+        case .cooling: coolDivider
+        case .idle, .off: idleDivider
+        }
+    }
+
+    static func tick(for activity: Thermostat.Activity) -> Color {
+        activity == .cooling ? coolTick : tick
+    }
 
     // Nest Secure
     static let armedGreen = Color(hex: 0x6DD33F)
