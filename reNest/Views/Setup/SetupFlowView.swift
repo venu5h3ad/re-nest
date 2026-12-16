@@ -339,10 +339,11 @@ struct SetupFlowView: View {
                 demoRow(.sensor)
             }
 
-            if store.debugHouse {
-                category("Locks", banner: nil) {
-                    demoRow(.lock)
+            category("Locks", banner: nil) {
+                productRow("lock.fill", "Nest x Yale Lock", "Can't connect yet. Try it with the Demo home") {
+                    step = .failure("Nest x Yale locks can't be connected to reNest yet. Turn on Demo home in Settings to try adding and using a pretend lock.")
                 }
+                demoRow(.lock)
             }
         }
     }

@@ -47,3 +47,10 @@ nonisolated struct NestLock: Identifiable, Equatable, Sendable {
         NestLock(id: "demo-lock-2", name: "Back Door", state: .unlocked, battery: 55),
     ]
 }
+
+/// A pretend product added through the demo setup, saved so it is still there next launch.
+nonisolated struct AddedDemoProduct: Codable, Equatable, Sendable {
+    var kind: String
+    var name: String
+    var id: String
+}

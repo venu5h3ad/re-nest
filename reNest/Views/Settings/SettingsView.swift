@@ -101,6 +101,9 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Demo home", isOn: Binding(get: { store.debugHouse }, set: { store.setDebugHouse($0); secure.setDemo($0) }))
+                    if store.debugHouse {
+                        Button("Reset demo house") { store.resetDemoHouse(); secure.setDemo(true) }
+                    }
                 } header: {
                     Text("Demo")
                 } footer: {

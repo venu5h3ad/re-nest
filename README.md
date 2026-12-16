@@ -36,6 +36,14 @@ sign-in, so it is stored only in the iPhone Keychain, sent only to Google and Ne
   Unlock work.
 - Nest speakers, displays and Wifi points can't be controlled by reNest.
 
+## First launch and saved data
+
+The first time you open reNest you create a home: a name, and a city for the weather. The home starts
+empty and you add products from the home screen. Or choose **Try the demo house** to start with the
+demo home already on. Everything is kept on the phone and is there next launch: the home name and city,
+what you connect (secrets in the Keychain), and any pretend products you add in the demo house.
+Settings > Reset demo house forgets the pretend products.
+
 ## Demo home
 
 Settings > Demo > **Demo home** fills the app with pretend Nest products: six thermostats (heating, cooling,

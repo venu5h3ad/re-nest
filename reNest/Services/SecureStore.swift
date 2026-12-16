@@ -113,6 +113,13 @@ final class SecureStore {
         demoStatus = Self.demoHome()
     }
 
+    /// Detects added through the pretend setup in earlier launches.
+    private static func savedDetectNames() -> [String] {
+        guard let data = UserDefaults.standard.data(forKey: "demo.added"),
+              let list = try? JSONDecoder().decode([AddedDemoProduct].self, from: data) else { return [] }
+        return list.filter { $0.kind == "detect" }.map(\.name)
+    }
+
     private static func demoHome() -> GuardStatus {
         func sensor(_ id: String, _ place: String, _ placement: String, open: Bool = false, motion: Bool = false) -> DetectSensor {
             var s = DetectSensor()
@@ -134,7 +141,7 @@ final class SecureStore {
             sensor("demo-2", "Back Door", "DOOR"),
             sensor("demo-3", "Kitchen Window", "WINDOW"),
             sensor("demo-4", "Hallway", "WALL", motion: false),
-        ]
+        ] + savedDetectNames().map { sensor("demo-saved-\($0)", $0, "DOOR") }
         return g
     }
 

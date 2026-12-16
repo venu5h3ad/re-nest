@@ -54,6 +54,7 @@ final class ThermostatStore {
         static let hbURL = "thermostat.homebridge.url"
         static let hbUser = "thermostat.homebridge.user"
         static let demo = "thermostat.demo"
+        static let added = "demo.added"
         static let debug = "debug.fullHouse"
         static let nleKey = "nle.apikey"
         static let hbPassword = "homebridge.password"
@@ -63,7 +64,7 @@ final class ThermostatStore {
 
     init() {
         let defaults = UserDefaults.standard
-        demoEnabled = defaults.object(forKey: Key.demo) as? Bool ?? true
+        demoEnabled = defaults.object(forKey: Key.demo) as? Bool ?? false
         debugHouse = defaults.bool(forKey: Key.debug)
 
         if let url = defaults.string(forKey: Key.nleURL), !url.isEmpty {
@@ -84,6 +85,7 @@ final class ThermostatStore {
         demoSensors = debugHouse ? TempSensor.demo : []
         locks = debugHouse ? NestLock.demo : []
         applyDemoSetting()
+        if debugHouse { restoreAddedDemoProducts() }
     }
 
     func thermostat(id: String) -> Thermostat? {
@@ -147,11 +149,36 @@ final class ThermostatStore {
         rebuild()
     }
 
-    /// Demo only: puts a pretend product into the demo house.
+    /// Demo only: puts a pretend product into the demo house, and remembers it for next launch.
     func addDemoProduct(_ kind: DemoProduct, name: String) {
         guard debugHouse else { return }
-        let suffix = String(UUID().uuidString.prefix(6))
-        switch kind {
+        let record = AddedDemoProduct(kind: kind.rawValue, name: name, id: String(UUID().uuidString.prefix(6)))
+        insertDemoProduct(record)
+        var saved = Self.savedDemoProducts()
+        saved.append(record)
+        if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Key.added) }
+    }
+
+    /// Demo only: forgets everything added through the pretend setup.
+    func resetDemoHouse() {
+        UserDefaults.standard.removeObject(forKey: Key.added)
+        if debugHouse { setDebugHouse(true) }
+    }
+
+    private static func savedDemoProducts() -> [AddedDemoProduct] {
+        guard let data = UserDefaults.standard.data(forKey: Key.added),
+              let list = try? JSONDecoder().decode([AddedDemoProduct].self, from: data) else { return [] }
+        return list
+    }
+
+    private func restoreAddedDemoProducts() {
+        for record in Self.savedDemoProducts() { insertDemoProduct(record) }
+    }
+
+    private func insertDemoProduct(_ record: AddedDemoProduct) {
+        let name = record.name
+        let suffix = record.id
+        switch DemoProduct(rawValue: record.kind) {
         case .thermostat:
             var item = Thermostat(id: "debug-added-\(suffix)", name: name, source: .demo,
                                   scale: demos.first?.scale ?? .fahrenheit, mode: .heat, ambient: 66, target: 70)
@@ -161,12 +188,12 @@ final class ThermostatStore {
             demos.append(item)
             historyLog[item.id] = Self.syntheticHistory(for: item)
             rebuild()
-        case .camera: nestCloud.addDebugCamera(name: name, isDoorbell: false)
-        case .doorbell: nestCloud.addDebugCamera(name: name, isDoorbell: true)
+        case .camera: nestCloud.addDebugCamera(name: name, isDoorbell: false, id: "debug-added-\(suffix)")
+        case .doorbell: nestCloud.addDebugCamera(name: name, isDoorbell: true, id: "debug-added-\(suffix)")
         case .protect: protects.append(ProtectDevice(id: "demo-protect-\(suffix)", name: name, wired: false, battery: 100))
         case .sensor: demoSensors.append(TempSensor(id: "demo-sensor-\(suffix)", name: name, celsius: 21.5, battery: 100))
         case .lock: locks.append(NestLock(id: "demo-lock-\(suffix)", name: name))
-        case .detect: break   // added to the Secure's sensor list by the caller
+        case .detect, .none: break   // Detects are added to the Secure's sensor list by SecureStore
         }
     }
 
@@ -197,6 +224,7 @@ final class ThermostatStore {
         demoSensors = enabled ? TempSensor.demo : []
         locks = enabled ? NestLock.demo : []
         applyDemoSetting()
+        if enabled { restoreAddedDemoProducts() }
     }
 
     private func applyDemoSetting() {

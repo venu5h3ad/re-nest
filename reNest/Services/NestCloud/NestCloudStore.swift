@@ -45,8 +45,8 @@ final class NestCloudStore {
     }
 
     /// Demo only: a camera or doorbell added through the pretend setup.
-    func addDebugCamera(name: String, isDoorbell: Bool) {
-        debugExtra.append(NestCamera(id: "debug-added-\(UUID().uuidString.prefix(6))", name: name, streamingID: "debug", isDoorbell: isDoorbell))
+    func addDebugCamera(name: String, isDoorbell: Bool, id: String) {
+        debugExtra.append(NestCamera(id: id, name: name, streamingID: "debug", isDoorbell: isDoorbell))
     }
 
     static let debugCameras: [NestCamera] = [
