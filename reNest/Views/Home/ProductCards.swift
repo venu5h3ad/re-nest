@@ -207,7 +207,7 @@ struct TempSensorCard: View {
     }
 }
 
-// MARK: - Lock (demo only)
+// MARK: - Lock
 
 struct LockCard: View {
     let lock: NestLock
@@ -237,9 +237,11 @@ struct LockCard: View {
                         .foregroundStyle(.white)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Battery \(lock.battery)%")
-                        .font(.nest(14))
-                        .foregroundStyle(.white.opacity(0.8))
+                    if lock.battery >= 0 {
+                        Text("Battery \(lock.battery)%")
+                            .font(.nest(14))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
                     Button(action: onToggle) {
                         Text(lock.isLocked ? "Unlock" : "Lock")
                             .font(.nest(16, .medium))

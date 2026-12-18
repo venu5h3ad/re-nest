@@ -340,8 +340,9 @@ struct SetupFlowView: View {
             }
 
             category("Locks", banner: nil) {
-                productRow("lock.fill", "Nest x Yale Lock", "Can't connect yet. Try it with the Demo home") {
-                    step = .failure("Nest x Yale locks can't be connected to reNest yet. Turn on Demo home in Settings to try adding and using a pretend lock.")
+                productRow("lock.fill", "Nest x Yale Lock", "Lock and unlock from your Nest account") {
+                    product = .protect
+                    step = .protectForm
                 }
                 demoRow(.lock)
             }
@@ -548,8 +549,8 @@ struct SetupFlowView: View {
 
     private var protectForm: some View {
         VStack(alignment: .leading, spacing: 16) {
-            title("Nest Protect")
-            paragraph("reNest can read your Protects (smoke and CO status, batteries) from your Nest account, the way the Home Assistant Nest Protect integration does. It uses Nest's own web service, which isn't an official API and could stop working. It's read-only, so it can't hush or test an alarm, and it doesn't replace the Nest or Google Home app's alerts.")
+            title("Your Nest account")
+            paragraph("reNest can read your Protects (smoke and CO status, batteries) and Temperature Sensors from your Nest account, and lock or unlock a Nest x Yale lock, the way the Home Assistant Nest Protect and Nest x Yale integrations do. It uses Nest's own web services, which aren't official APIs and could stop working. Protects and sensors are read-only, so reNest can't hush or test an alarm, and it doesn't replace the Nest or Google Home app's alerts. The lock part is new and unproven, so don't rely on it to secure your home.")
 
             numbered(1, "On a computer, install the \"Nest Auth Helper\" browser extension, or open Chrome's developer tools on home.nest.com.")
             numbered(2, "Sign in to your Google account. Copy the issue_token address (it starts with https://accounts.google.com), the cookie, and the API key.")
@@ -579,14 +580,17 @@ struct SetupFlowView: View {
                 step = .failure(error)
             } else {
                 protectIssue = ""; protectCookie = ""; protectKey = ""
+                await protect.refreshLocks()
                 let protects = protect.devices.count
                 let sensors = protect.sensors.count
+                let locks = protect.locks.count
                 var parts: [String] = []
+                if locks > 0 { parts.append(locks == 1 ? "1 Lock" : "\(locks) Locks") }
                 if protects > 0 { parts.append(protects == 1 ? "1 Protect" : "\(protects) Protects") }
                 if sensors > 0 { parts.append(sensors == 1 ? "1 Temperature Sensor" : "\(sensors) Temperature Sensors") }
                 step = .success(parts.isEmpty
-                    ? "Signed in, but this Nest account shows no Protects or Temperature Sensors."
-                    : "Found \(parts.joined(separator: " and ")) on your Nest account. They're on your home screen.")
+                    ? "Signed in, but this Nest account shows no Protects, Temperature Sensors or Locks."
+                    : "Found \(parts.joined(separator: ", ")) on your Nest account. They're on your home screen.")
             }
         }
     }

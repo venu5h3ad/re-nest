@@ -32,8 +32,12 @@ sign-in, so it is stored only in the iPhone Keychain, sent only to Google and Ne
 - **Doorbells** (Nest Hello, Nest Doorbell) come through the same Google Home sign-in as cameras, so they
   appear as camera cards with a bell badge and open the same live view.
 - **Temperature Sensors** are read from your Nest account along with Protects (same three pasted values).
-- **Nest x Yale locks** have no live connection yet, so they only exist in the demo home, where Lock and
-  Unlock work.
+- **Nest x Yale locks** use the same three pasted values. reNest listens to Nest's lock service
+  (`grpc-web.production.nest.com`) for the lock state and battery every 30 seconds, and can Lock and Unlock.
+  Unlocking always asks you to confirm first. The protocol was read from krozgrov's open-source
+  [ha-nest-yale-integration](https://github.com/krozgrov/ha-nest-yale-integration) and is untested here
+  against a real lock, unofficial, and could stop working. Don't rely on it to secure your home. Guest PIN
+  management isn't included. Without a Nest account, the Demo home still has pretend locks.
 - Nest speakers, displays and Wifi points can't be controlled by reNest.
 
 ## First launch and saved data

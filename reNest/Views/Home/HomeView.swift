@@ -29,6 +29,7 @@ struct HomeView: View {
     @State private var showPicker = false
     @State private var showSupport = false
     @State private var showAddHome = false
+    @State private var unlockTarget: NestLock?
     @State private var heroMessage: String?
     @AppStorage("presence") private var presence = "home"
     @AppStorage("homeName") private var homeName = ""
@@ -103,9 +104,21 @@ struct HomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: showPicker)
+        .confirmationDialog(
+            unlockTarget.map { "Unlock \($0.name)?" } ?? "Unlock?",
+            isPresented: Binding(get: { unlockTarget != nil }, set: { if !$0 { unlockTarget = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Unlock", role: .destructive) {
+                if let lock = unlockTarget { Task { await protect.setLock(lock.id, locked: false) } }
+                unlockTarget = nil
+            }
+            Button("Cancel", role: .cancel) { unlockTarget = nil }
+        }
         .task { await store.run() }
         .task { await weather.run() }
         .task { await protect.run() }
+        .task { await protect.runLocks() }
         .onChange(of: scenePhase) { _, phase in
             // Coming back to the app: show fresh numbers right away.
             if phase == .active { Task { await refreshAll() } }
@@ -117,8 +130,9 @@ struct HomeView: View {
         async let a: Void = store.refresh()
         async let b: Void = protect.refresh()
         async let c: Void = secure.refresh()
+        async let e: Void = protect.refreshLocks()
         async let d: Void = weather.refresh()
-        _ = await (a, b, c, d)
+        _ = await (a, b, c, d, e)
     }
 
     // MARK: Pieces
@@ -285,6 +299,8 @@ struct HomeView: View {
 
     private var sensors: [TempSensor] { store.debugHouse ? store.demoSensors : protect.sensors }
 
+    private var locks: [NestLock] { store.debugHouse ? store.locks : protect.locks }
+
     private var protects: [ProtectDevice] { store.debugHouse ? store.protects : protect.devices }
 
     private var productTabs: some View {
@@ -311,8 +327,24 @@ struct HomeView: View {
                 TempSensorCard(sensor: sensor, scale: store.thermostats.first?.scale ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius))
             }
 
-            ForEach(store.locks) { lock in
-                LockCard(lock: lock) { store.setLock(lock.id, locked: !lock.isLocked) }
+            ForEach(locks) { lock in
+                LockCard(lock: lock) {
+                    if store.debugHouse {
+                        store.setLock(lock.id, locked: !lock.isLocked)
+                    } else if lock.isLocked {
+                        unlockTarget = lock          // unlocking a real door asks first
+                    } else {
+                        Task { await protect.setLock(lock.id, locked: true) }
+                    }
+                }
+            }
+
+            if !store.debugHouse, let message = protect.lockMessage {
+                Text(message)
+                    .font(.nest(13))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
             }
 
             ForEach(protects) { device in
