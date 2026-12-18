@@ -35,6 +35,7 @@ struct HomeView: View {
     @Environment(WeatherStore.self) private var weather
     @Environment(NestProtectStore.self) private var protect
     @AppStorage("setupComplete") private var setupComplete = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -67,7 +68,7 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .refreshable { await store.refresh() }
+                    .refreshable { await refreshAll() }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -105,6 +106,19 @@ struct HomeView: View {
         .task { await store.run() }
         .task { await weather.run() }
         .task { await protect.run() }
+        .onChange(of: scenePhase) { _, phase in
+            // Coming back to the app: show fresh numbers right away.
+            if phase == .active { Task { await refreshAll() } }
+        }
+    }
+
+    /// Pull to refresh and reopening the app both update every connected product.
+    private func refreshAll() async {
+        async let a: Void = store.refresh()
+        async let b: Void = protect.refresh()
+        async let c: Void = secure.refresh()
+        async let d: Void = weather.refresh()
+        _ = await (a, b, c, d)
     }
 
     // MARK: Pieces

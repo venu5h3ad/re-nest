@@ -280,7 +280,7 @@ struct SetupFlowView: View {
                     .foregroundStyle(NestTheme.bodyText)
             }
 
-            category("Doorbells", banner: "pair-doorbell") {
+            category("Doorbells", banner: nil) {
                 productRow("pair-doorbell", "Nest Hello and Nest Doorbell", "Sign in with a Google Home token, same as cameras") {
                     product = .nestCloud
                     step = .nestCloudForm
@@ -288,7 +288,7 @@ struct SetupFlowView: View {
                 demoRow(.doorbell)
             }
 
-            category("Cameras", banner: "pair-camera-hero") {
+            category("Cameras", banner: nil) {
                 productRow("product-camera", "Nest cameras (direct)", "Sign in with a Google Home token, no Homebridge") {
                     product = .nestCloud
                     step = .nestCloudForm
@@ -296,7 +296,7 @@ struct SetupFlowView: View {
                 demoRow(.camera)
             }
 
-            category("Thermostats", banner: "pair-thermo-d3") {
+            category("Thermostats", banner: nil) {
                 productRow("product-thermostat-d3", "Nest Learning Thermostat", "Gen 1 or 2 running NoLongerEvil firmware") {
                     product = .noLongerEvil
                     step = .nleForm
@@ -315,7 +315,7 @@ struct SetupFlowView: View {
                 demoRow(.thermostat)
             }
 
-            category("Nest Secure", banner: "pair-detect") {
+            category("Nest Secure", banner: nil) {
                 productRow("product-secure", "Nest Secure", "Guard, Detect and Tag, through your own server") {
                     product = .secure
                     step = .secureHelp
@@ -323,7 +323,7 @@ struct SetupFlowView: View {
                 demoRow(.detect)
             }
 
-            category("Nest Protect", banner: "pair-protect-key") {
+            category("Nest Protect", banner: nil) {
                 productRow("protect-puck-ok", "Nest Protect", "Smoke and CO alarms, read from your Nest account") {
                     product = .protect
                     step = .protectForm
@@ -331,7 +331,7 @@ struct SetupFlowView: View {
                 demoRow(.protect)
             }
 
-            category("Temperature Sensors", banner: "pair-sensor-hero") {
+            category("Temperature Sensors", banner: nil) {
                 productRow("puck-sensor-idle", "Nest Temperature Sensor", "Room sensors, read from your Nest account") {
                     product = .protect
                     step = .protectForm
@@ -348,18 +348,9 @@ struct SetupFlowView: View {
         }
     }
 
-    /// A group of setup choices with a picture and a heading, like the old Add product list.
+    /// A group of setup choices under a heading, like the old Add product list.
     private func category<Rows: View>(_ title: String, banner: String?, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let banner {
-                Image(banner)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 110)
-                    .background(Color(hex: 0xEEF0F2), in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
-            }
             Text(title)
                 .font(.nest(20, .medium))
                 .foregroundStyle(NestTheme.titleText)
@@ -407,22 +398,27 @@ struct SetupFlowView: View {
             .accessibilityHidden(true)
     }
 
+    /// Setup rows use plain icons, not product photos.
+    static func rowSymbol(_ name: String) -> String {
+        switch name {
+        case "product-camera", "pair-camera-hero": return "video.fill"
+        case "pair-doorbell": return "bell.fill"
+        case "product-thermostat-d3", "product-thermostat-e", "pair-thermo-d3": return "thermometer.medium"
+        case "product-secure", "pair-detect": return "shield.fill"
+        case "protect-puck-ok", "pair-protect-key": return "smoke.fill"
+        case "puck-sensor-idle", "pair-sensor-hero": return "sensor.fill"
+        default: return name.contains(".") || name == "sparkles" ? name : "square.grid.2x2.fill"
+        }
+    }
+
     private func productRow(_ symbol: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if symbol.hasPrefix("product-") || symbol.hasPrefix("pair-") || symbol.hasPrefix("puck-") || symbol == "protect-puck-ok" {
-                    Image(symbol)
-                        .resizable()
-                        .renderingMode(symbol == "product-secure" ? .template : .original)
-                        .scaledToFit()
-                        .foregroundStyle(NestTheme.blue)
-                        .frame(width: 46, height: 46)
-                } else {
-                    Image(systemName: symbol)
-                        .font(.system(size: 22))
-                        .foregroundStyle(NestTheme.blue)
-                        .frame(width: 46)
-                }
+                Image(systemName: Self.rowSymbol(symbol))
+                    .font(.system(size: 22))
+                    .foregroundStyle(NestTheme.blue)
+                    .frame(width: 46, height: 46)
+                    .background(Color(hex: 0xEEF4FA), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.nest(17, .medium)).foregroundStyle(NestTheme.titleText)
                     Text(subtitle).font(.nest(14)).foregroundStyle(NestTheme.bodyText)
